@@ -20,6 +20,15 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-font",
+      "expo-router",
+      "expo-status-bar"
+    ],
+    "scheme": "customerapp",
+    "experiments": {
+      "typedRoutes": true
     }
   }
 }
