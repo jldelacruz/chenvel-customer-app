@@ -1,5 +1,6 @@
 import { createSlice } from '@reduxjs/toolkit';
 
+import { loggedOut, tokenRefreshed } from './actions';
 import { api } from './api';
 
 type AuthState = {
@@ -14,12 +15,12 @@ const initialState: AuthState = {
 const authSlice = createSlice({
   name: 'auth',
   initialState,
-  reducers: {
-    loggedOut: (state) => {
-      state.token = null;
-    },
-  },
+  reducers: {},
   extraReducers: (builder) => {
+    builder.addCase(loggedOut, () => initialState);
+    builder.addCase(tokenRefreshed, (state, action) => {
+      state.token = action.payload;
+    });
     // A successful login call stores its JWT here automatically.
     builder.addMatcher(api.endpoints.login.matchFulfilled, (state, action) => {
       state.token = action.payload.token;
@@ -27,5 +28,4 @@ const authSlice = createSlice({
   },
 });
 
-export const { loggedOut } = authSlice.actions;
 export default authSlice.reducer;

@@ -1,6 +1,6 @@
 import { MD3LightTheme, configureFonts, type MD3Theme } from 'react-native-paper';
 
-// Each weight is loaded as its own font family (see App.tsx), so styles pick a
+// Each weight is loaded as its own font family (see app/_layout.tsx), so styles pick a
 // family instead of setting fontWeight.
 export const fonts = {
   regular: 'PlusJakartaSans_400Regular',
@@ -20,6 +20,23 @@ export const palette = {
   muted: '#64748B',
   border: '#E2E8F0',
   error: '#DC2626',
+  success: '#15803D',
+  successTint: '#DCFCE7',
+  warning: '#B45309',
+  warningTint: '#FEF3C7',
+  /** Text and icons on top of the primary colour. */
+  onPrimary: '#FFFFFF',
+  placeholder: '#94A3B8',
+  /** Press feedback on cards. */
+  ripple: 'rgba(26, 86, 219, 0.12)',
+} as const;
+
+/** Soft drop shadows, as CSS box-shadow values. */
+export const shadows = {
+  card: '0 8px 20px rgba(15, 23, 42, 0.06)',
+  dropdown: '0 8px 20px rgba(15, 23, 42, 0.08)',
+  button: '0 10px 24px rgba(26, 86, 219, 0.28)',
+  brandMark: '0 12px 28px rgba(26, 86, 219, 0.3)',
 } as const;
 
 const paperFonts = Object.fromEntries(
@@ -40,7 +57,7 @@ export const theme: MD3Theme = {
   colors: {
     ...MD3LightTheme.colors,
     primary: palette.primary,
-    onPrimary: '#FFFFFF',
+    onPrimary: palette.onPrimary,
     primaryContainer: palette.tint,
     onPrimaryContainer: palette.primaryDark,
     background: palette.background,
@@ -55,7 +72,7 @@ export const theme: MD3Theme = {
     surfaceVariant: '#EEF2F7',
     outlineVariant: palette.border,
     secondary: palette.primary,
-    onSecondary: '#FFFFFF',
+    onSecondary: palette.onPrimary,
     secondaryContainer: palette.tint,
     onSecondaryContainer: palette.primaryDark,
     tertiary: palette.primary,
@@ -63,11 +80,11 @@ export const theme: MD3Theme = {
     onTertiaryContainer: palette.primaryDark,
     elevation: {
       level0: 'transparent',
-      level1: '#FFFFFF',
-      level2: '#FFFFFF',
-      level3: '#FFFFFF',
-      level4: '#FFFFFF',
-      level5: '#FFFFFF',
+      level1: palette.surface,
+      level2: palette.surface,
+      level3: palette.surface,
+      level4: palette.surface,
+      level5: palette.surface,
     },
     error: palette.error,
   },

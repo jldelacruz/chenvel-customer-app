@@ -2,20 +2,18 @@ import { useState } from 'react';
 
 import FormScreen from '../components/FormScreen';
 import TextField from '../components/TextField';
-
-export type CustomerDetails = {
-  firstName: string;
-  lastName: string;
-  middleName: string;
-  email: string;
-  contactNumber: string;
-};
+import type { CustomerDetails } from '../types';
 
 type Errors = Partial<Record<keyof CustomerDetails, string>>;
 
 type Props = {
   /** Values to pre-fill when the user comes back to this screen. */
   initialValues?: CustomerDetails;
+  /**
+   * True when the screen is opened from Settings to change saved values,
+   * instead of as a step of sign-up: it gets its own title and a Save button.
+   */
+  editing?: boolean;
   onBack: () => void;
   onNext: (details: CustomerDetails) => void;
 };
@@ -45,7 +43,12 @@ function validate(details: CustomerDetails): Errors {
   return errors;
 }
 
-export default function CompleteDetailsScreen({ initialValues, onBack, onNext }: Props) {
+export default function CompleteDetailsScreen({
+  initialValues,
+  editing = false,
+  onBack,
+  onNext,
+}: Props) {
   const [details, setDetails] = useState<CustomerDetails>(initialValues ?? EMPTY_DETAILS);
   const [errors, setErrors] = useState<Errors>({});
 
@@ -71,10 +74,16 @@ export default function CompleteDetailsScreen({ initialValues, onBack, onNext }:
 
   return (
     <FormScreen
-      title="Complete your details"
-      subtitle="Tell us a little about yourself. Fields marked * are required."
+      title={editing ? 'Personal Details' : 'Complete your details'}
+      subtitle={
+        editing
+          ? 'Update your details. Fields marked * are required.'
+          : 'Tell us a little about yourself. Fields marked * are required.'
+      }
       onBack={onBack}
       onNext={handleNext}
+      nextLabel={editing ? 'Save' : undefined}
+      nextIcon={editing ? 'check' : undefined}
     >
       <TextField
         label="First Name *"

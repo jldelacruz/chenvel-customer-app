@@ -3,7 +3,8 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { HelperText, TextInput } from 'react-native-paper';
 
 import { fonts, palette } from '../theme';
-import { RegisterFieldContext, type ViewHandle } from './FormScreen';
+import { RegisterFieldContext } from './FormScreen';
+import type { ViewHandle } from './ScreenLayout';
 
 export type FocusHandle = { focus: () => void };
 
@@ -76,7 +77,7 @@ export default function TextField({
         }
         style={[styles.input, inputProps.multiline && styles.multiline, style]}
         outlineStyle={styles.outline}
-        placeholderTextColor="#94A3B8"
+        placeholderTextColor={palette.placeholder}
         outlineColor={palette.border}
         activeOutlineColor={palette.primary}
         {...inputProps}

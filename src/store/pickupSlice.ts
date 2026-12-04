@@ -1,14 +1,10 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
-import type { PickupSchedule } from '../screens/PickupScheduleScreen';
+import type { PickupItem, PickupSchedule } from '../types';
+import { loggedOut } from './actions';
 
-export type PickupItem = {
-  name: string;
-  quantity: number;
-};
-
-// The items the user is adding for a pickup. Kept in the store so the list
-// survives leaving the Items screen and coming back.
+// The pickup the user is currently scheduling. Kept in the store so the
+// schedule and item list survive moving between the screens.
 type PickupState = {
   /** When the pickup should happen, from the Pickup Schedule screen. */
   schedule: PickupSchedule | null;
@@ -41,6 +37,9 @@ const pickupSlice = createSlice({
     itemRemoved: (state, action: PayloadAction<string>) => {
       state.items = state.items.filter((item) => item.name !== action.payload);
     },
+  },
+  extraReducers: (builder) => {
+    builder.addCase(loggedOut, () => initialState);
   },
 });
 

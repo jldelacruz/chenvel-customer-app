@@ -1,18 +1,23 @@
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
-import { Icon, IconButton, Text } from 'react-native-paper';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
+import { IconButton, Text } from 'react-native-paper';
 
+import EmptyState from '../components/EmptyState';
+import FullScreenSelect from '../components/FullScreenSelect';
 import PrimaryButton from '../components/PrimaryButton';
-import SelectField from '../components/SelectField';
-import TextField, { STAY_FOCUSED_ON_SUBMIT, type FocusHandle } from '../components/TextField';
-import type { PickupItem } from '../store/pickupSlice';
+import ScreenLayout, { type ScrollViewHandle } from '../components/ScreenLayout';
+import TextField, { STAY_FOCUSED_ON_SUBMIT } from '../components/TextField';
 import { fonts, palette } from '../theme';
+import type { PickupItem } from '../types';
 
 type Props = {
   items: readonly PickupItem[];
-  /** Names offered in the item combobox; the user can also type a new one. */
+  /** Names offered in the item picker; the user can also type a new one. */
   itemOptions: readonly string[];
+  itemOptionsLoading: boolean;
+  /** Why the item names could not be fetched; unset when they were. */
+  itemOptionsError?: string;
+  onRetryItemOptions: () => void;
   onBack: () => void;
   onAddItem: (item: PickupItem) => void;
   onRemoveItem: (name: string) => void;
@@ -27,14 +32,15 @@ const MAX_QUANTITY = 999;
 export default function ItemsScreen({
   items,
   itemOptions,
+  itemOptionsLoading,
+  itemOptionsError,
+  onRetryItemOptions,
   onBack,
   onAddItem,
   onRemoveItem,
   onContinue,
 }: Props) {
-  const insets = useSafeAreaInsets();
-  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const itemInputRef = useRef<FocusHandle | null>(null);
+  const scrollRef = useRef<ScrollViewHandle>(null);
   const [name, setName] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [error, setError] = useState<FormError | null>(null);
@@ -43,8 +49,7 @@ export default function ItemsScreen({
     const trimmedName = name.trim();
     const parsedQuantity = Number(quantity);
     if (!trimmedName) {
-      setError({ field: 'name', message: 'Enter or select an item' });
-      itemInputRef.current?.focus();
+      setError({ field: 'name', message: 'Select an item' });
       return;
     }
     if (!Number.isInteger(parsedQuantity) || parsedQuantity < 1) {
@@ -59,127 +64,102 @@ export default function ItemsScreen({
     setName('');
     setQuantity('1');
     setError(null);
-    // Ready for the next item straight away. The form sits under the list, so
-    // once the new row has been laid out, scroll down to keep the form in view.
-    itemInputRef.current?.focus();
+    // The form sits under the list, so once the new row has been laid out,
+    // scroll down to keep the form in view.
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
   };
 
   const handleContinue = () => {
     if (items.length === 0) {
       setError({ field: 'list', message: 'Add at least one item to continue' });
-      itemInputRef.current?.focus();
       return;
     }
     onContinue();
   };
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior="padding">
-      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-        <View style={styles.inner}>
-          <IconButton
-            icon="arrow-left"
-            size={22}
-            iconColor={palette.ink}
-            onPress={onBack}
-            accessibilityLabel="Back"
-            style={styles.backButton}
-          />
-        </View>
-      </View>
-
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={styles.scroll}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.inner}>
-          <Text style={styles.title}>Package Items</Text>
-          <Text style={styles.subtitle}>List down the items inside your package.</Text>
-
-          {items.length === 0 ? (
-            <View style={styles.empty}>
-              <Icon source="package-variant" size={40} color={palette.border} />
-              <Text style={styles.emptyText}>No items yet. Add your first one below.</Text>
+    <ScreenLayout
+      title="Package Items"
+      subtitle="List down the items inside your package."
+      onBack={onBack}
+      scrollRef={scrollRef}
+      footer={
+        <PrimaryButton
+          label="Continue"
+          icon="arrow-right"
+          iconPosition="right"
+          onPress={handleContinue}
+        />
+      }
+    >
+      {items.length === 0 ? (
+        <EmptyState icon="package-variant" message="No items yet. Add your first one below." />
+      ) : (
+        items.map((item) => (
+          <View key={item.name} style={styles.row}>
+            <Text style={styles.rowName}>{item.name}</Text>
+            <View style={styles.rowQuantity}>
+              <Text style={styles.rowQuantityText}>× {item.quantity}</Text>
             </View>
-          ) : (
-            items.map((item) => (
-              <View key={item.name} style={styles.row}>
-                <Text style={styles.rowName}>{item.name}</Text>
-                <View style={styles.rowQuantity}>
-                  <Text style={styles.rowQuantityText}>× {item.quantity}</Text>
-                </View>
-                <IconButton
-                  icon="close"
-                  size={18}
-                  iconColor={palette.muted}
-                  onPress={() => onRemoveItem(item.name)}
-                  accessibilityLabel={`Remove ${item.name}`}
-                  style={styles.rowRemove}
-                />
-              </View>
-            ))
-          )}
-
-          {/* The add-item form comes right after the list and scrolls with it. */}
-          <View style={styles.form}>
-            <SelectField
-              label="Item"
-              placeholder="Type or select an item"
-              value={name}
-              onChange={(value) => {
-                setName(value);
-                if (error?.field !== 'quantity') setError(null);
-              }}
-              options={itemOptions}
-              invalid={error?.field === 'name'}
-              inputRef={itemInputRef}
-              onSubmitEditing={handleAdd}
-              style={styles.itemField}
-            />
-            <TextField
-              label="Qty"
-              value={quantity}
-              onChangeText={(text) => {
-                setQuantity(text.replace(/\D/g, '').slice(0, String(MAX_QUANTITY).length));
-                if (error?.field === 'quantity') setError(null);
-              }}
-              invalid={error?.field === 'quantity'}
-              keyboardType="number-pad"
-              selectTextOnFocus
-              onSubmitEditing={handleAdd}
-              {...STAY_FOCUSED_ON_SUBMIT}
-              containerStyle={styles.quantityField}
-              style={styles.quantityInput}
-            />
             <IconButton
-              icon="plus"
-              mode="contained"
-              size={26}
-              iconColor="#FFFFFF"
-              containerColor={palette.primary}
-              onPress={handleAdd}
-              accessibilityLabel="Add item"
-              style={styles.addButton}
+              icon="close"
+              size={18}
+              iconColor={palette.muted}
+              onPress={() => onRemoveItem(item.name)}
+              accessibilityLabel={`Remove ${item.name}`}
+              style={styles.rowRemove}
             />
           </View>
-          {error ? <Text style={styles.error}>{error.message}</Text> : null}
-        </View>
-      </ScrollView>
+        ))
+      )}
 
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-        <View style={styles.inner}>
-          <PrimaryButton
-            label="Continue"
-            icon="arrow-right"
-            iconPosition="right"
-            onPress={handleContinue}
-          />
-        </View>
+      {/* The add-item form comes right after the list and scrolls with it. */}
+      <View style={styles.form}>
+        <FullScreenSelect
+          label="Item"
+          title="Select an item"
+          searchPlaceholder="Search or type an item"
+          value={name}
+          onChange={(value) => {
+            setName(value);
+            if (error?.field !== 'quantity') setError(null);
+          }}
+          options={itemOptions}
+          allowCustom
+          loading={itemOptionsLoading}
+          loadError={itemOptionsError}
+          onRetry={onRetryItemOptions}
+          invalid={error?.field === 'name'}
+          style={styles.itemField}
+        />
+        <TextField
+          label="Qty"
+          value={quantity}
+          onChangeText={(text) => {
+            setQuantity(text.replace(/\D/g, '').slice(0, String(MAX_QUANTITY).length));
+            if (error?.field === 'quantity') setError(null);
+          }}
+          invalid={error?.field === 'quantity'}
+          keyboardType="number-pad"
+          selectTextOnFocus
+          onSubmitEditing={handleAdd}
+          {...STAY_FOCUSED_ON_SUBMIT}
+          containerStyle={styles.quantityField}
+          style={styles.quantityInput}
+        />
+        <IconButton
+          icon="plus"
+          mode="contained"
+          size={26}
+          iconColor={palette.onPrimary}
+          containerColor={palette.primary}
+          onPress={handleAdd}
+          accessibilityLabel="Add item"
+          style={styles.addButton}
+        />
       </View>
-    </KeyboardAvoidingView>
+      {error ? <Text style={styles.error}>{error.message}</Text> : null}
+    </ScreenLayout>
   );
 }
 
@@ -188,60 +168,6 @@ export default function ItemsScreen({
 const FIELD_HEIGHT = 50;
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: palette.background,
-  },
-  topBar: {
-    paddingHorizontal: 24,
-    paddingBottom: 4,
-    alignItems: 'center',
-  },
-  backButton: {
-    alignSelf: 'flex-start',
-    margin: 0,
-    backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.border,
-    borderRadius: 14,
-  },
-  scroll: {
-    paddingHorizontal: 24,
-    paddingTop: 16,
-    paddingBottom: 24,
-    alignItems: 'center',
-  },
-  inner: {
-    width: '100%',
-    maxWidth: 480,
-  },
-  title: {
-    fontFamily: fonts.bold,
-    fontSize: 28,
-    lineHeight: 36,
-    letterSpacing: -0.5,
-    color: palette.ink,
-  },
-  subtitle: {
-    fontFamily: fonts.regular,
-    fontSize: 15,
-    lineHeight: 22,
-    color: palette.muted,
-    marginTop: 8,
-    marginBottom: 24,
-  },
-  empty: {
-    alignItems: 'center',
-    paddingVertical: 28,
-    gap: 12,
-  },
-  emptyText: {
-    fontFamily: fonts.regular,
-    fontSize: 14,
-    lineHeight: 20,
-    color: palette.muted,
-    textAlign: 'center',
-  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -310,13 +236,5 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: palette.error,
     marginTop: 6,
-  },
-  footer: {
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    alignItems: 'center',
-    backgroundColor: palette.surface,
-    borderTopWidth: 1,
-    borderTopColor: palette.border,
   },
 });

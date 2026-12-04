@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { Button, Icon } from 'react-native-paper';
 
-import { fonts } from '../theme';
+import { fonts, shadows } from '../theme';
 
 const ICON_SIZE = 22;
 
@@ -51,7 +51,7 @@ const styles = StyleSheet.create({
   shadow: {
     width: '100%',
     borderRadius: 16,
-    boxShadow: '0 10px 24px rgba(26, 86, 219, 0.28)',
+    boxShadow: shadows.button,
   },
   button: {
     borderRadius: 16,

@@ -10,8 +10,9 @@ import {
 } from 'react-native';
 import { ActivityIndicator, Icon, Text, TextInput } from 'react-native-paper';
 
-import { fonts, palette } from '../theme';
-import { ScrollToFieldContext, type ViewHandle } from './FormScreen';
+import { fonts, palette, shadows } from '../theme';
+import { ScrollToFieldContext } from './FormScreen';
+import type { ViewHandle } from './ScreenLayout';
 import TextField, { STAY_FOCUSED_ON_SUBMIT, type FocusHandle } from './TextField';
 
 type Props = {
@@ -20,12 +21,6 @@ type Props = {
   value: string;
   onChange: (value: string) => void;
   options: readonly string[];
-  /**
-   * true: a combobox. The user can type to filter the options, and may also
-   * keep a value that is not in the list.
-   * false: a plain dropdown. The user can only pick one of the options.
-   */
-  searchable?: boolean;
   placeholder?: string;
   errorText?: string;
   /** Shows a spinner in the field while the options are being fetched. */
@@ -34,8 +29,6 @@ type Props = {
   onRetry?: () => void;
   /** Red outline without an error message under the field. */
   invalid?: boolean;
-  /** Where the options open; "above" suits a field at the bottom of the screen. */
-  listPlacement?: 'below' | 'above';
   /** Called when the keyboard's enter/done key is pressed. */
   onSubmitEditing?: () => void;
   /** Lets a parent move focus into the field. */
@@ -51,19 +44,19 @@ const KEEP_INPUT_FOCUSED =
     ? ({ onMouseDown: (event: { preventDefault: () => void }) => event.preventDefault() } as object)
     : null;
 
+// A combobox: the user can type to filter the options or open the full list,
+// and may also keep a typed value that is not in the list.
 export default function SelectField({
   label,
   icon,
   value,
   onChange,
   options,
-  searchable = true,
   placeholder,
   errorText,
   loading = false,
   onRetry,
   invalid = false,
-  listPlacement = 'below',
   onSubmitEditing,
   inputRef: parentInputRef,
   style,
@@ -94,7 +87,7 @@ export default function SelectField({
   const query = value.trim().toLowerCase();
   const isExactOption = options.some((option) => option.toLowerCase() === query);
   const visibleOptions =
-    !searchable || !query || isExactOption
+    !query || isExactOption
       ? options
       : options.filter((option) => option.toLowerCase().includes(query));
   const showList = open && visibleOptions.length > 0;
@@ -109,10 +102,8 @@ export default function SelectField({
     cancelClose();
     if (open) {
       setOpen(false);
-    } else if (searchable) {
-      inputRef.current?.focus();
-      setOpen(true);
     } else {
+      inputRef.current?.focus();
       setOpen(true);
     }
   };
@@ -125,10 +116,7 @@ export default function SelectField({
   };
 
   const list = showList ? (
-    <View
-      style={[styles.list, listPlacement === 'above' ? styles.listAbove : styles.listBelow]}
-      {...KEEP_INPUT_FOCUSED}
-    >
+    <View style={styles.list} {...KEEP_INPUT_FOCUSED}>
       {/* Browsers make scrollable areas a Tab stop; tabIndex -1 opts this one out. */}
       <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" tabIndex={-1}>
         {visibleOptions.map((option) => {
@@ -155,68 +143,55 @@ export default function SelectField({
 
   return (
     <View ref={containerRef} style={[styles.container, style]} collapsable={false}>
-      {listPlacement === 'above' ? list : null}
-      <View>
-        <TextField
-          inputRef={inputRef}
-          label={label}
-          icon={icon}
-          value={value}
-          placeholder={placeholder}
-          errorText={errorText}
-          invalid={invalid}
-          onSubmitEditing={onSubmitEditing}
-          {...(onSubmitEditing ? STAY_FOCUSED_ON_SUBMIT : null)}
-          containerStyle={styles.fieldContainer}
-          editable={searchable}
-          onChangeText={(text) => {
-            onChange(text);
-            setOpen(true);
-          }}
-          onFocus={() => {
-            cancelClose();
-            setOpen(true);
-          }}
-          onBlur={handleBlur}
-          autoCorrect={false}
-          right={
-            loading ? (
-              <TextInput.Icon
-                icon={() => <ActivityIndicator size={18} color={palette.primary} />}
-                forceTextInputFocus={false}
-                tabIndex={-1}
-                accessibilityLabel="Loading options"
-              />
-            ) : onRetry ? (
-              <TextInput.Icon
-                icon="refresh"
-                color={palette.muted}
-                onPress={onRetry}
-                forceTextInputFocus={false}
-                accessibilityLabel="Try again"
-              />
-            ) : options.length > 0 ? (
-              <TextInput.Icon
-                icon={showList ? 'chevron-up' : 'chevron-down'}
-                color={palette.muted}
-                onPress={toggle}
-                forceTextInputFocus={false}
-                tabIndex={-1}
-              />
-            ) : undefined
-          }
-        />
-        {!searchable ? (
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={toggle}
-            accessibilityRole="button"
-            accessibilityLabel={label}
-          />
-        ) : null}
-      </View>
-
-      {listPlacement === 'below' ? list : null}
+      <TextField
+        inputRef={inputRef}
+        label={label}
+        icon={icon}
+        value={value}
+        placeholder={placeholder}
+        errorText={errorText}
+        invalid={invalid}
+        onSubmitEditing={onSubmitEditing}
+        {...(onSubmitEditing ? STAY_FOCUSED_ON_SUBMIT : null)}
+        containerStyle={styles.fieldContainer}
+        onChangeText={(text) => {
+          onChange(text);
+          setOpen(true);
+        }}
+        onFocus={() => {
+          cancelClose();
+          setOpen(true);
+        }}
+        onBlur={handleBlur}
+        autoCorrect={false}
+        right={
+          loading ? (
+            <TextInput.Icon
+              icon={() => <ActivityIndicator size={18} color={palette.primary} />}
+              forceTextInputFocus={false}
+              tabIndex={-1}
+              accessibilityLabel="Loading options"
+            />
+          ) : onRetry ? (
+            <TextInput.Icon
+              icon="refresh"
+              color={palette.muted}
+              onPress={onRetry}
+              forceTextInputFocus={false}
+              accessibilityLabel="Try again"
+            />
+          ) : options.length > 0 ? (
+            <TextInput.Icon
+              icon={showList ? 'chevron-up' : 'chevron-down'}
+              color={palette.muted}
+              onPress={toggle}
+              forceTextInputFocus={false}
+              tabIndex={-1}
+            />
+          ) : undefined
+        }
+      />
+      {list}
     </View>
   );
 }
@@ -228,20 +203,15 @@ const styles = StyleSheet.create({
   fieldContainer: {
     marginBottom: 0,
   },
-  listBelow: {
-    marginTop: 6,
-  },
-  listAbove: {
-    marginBottom: 6,
-  },
   list: {
+    marginTop: 6,
     maxHeight: 228,
     backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: palette.border,
     borderRadius: 14,
     overflow: 'hidden',
-    boxShadow: '0 8px 20px rgba(15, 23, 42, 0.08)',
+    boxShadow: shadows.dropdown,
   },
   option: {
     minHeight: 46,

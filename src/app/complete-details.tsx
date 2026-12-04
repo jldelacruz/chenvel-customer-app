@@ -1,13 +1,11 @@
 import { router } from 'expo-router';
 
 import RequireLogin from '../components/RequireLogin';
+import { useProfile } from '../hooks/useProfile';
 import CompleteDetailsScreen from '../screens/CompleteDetailsScreen';
-import { useAppDispatch, useAppSelector } from '../store';
-import { detailsSubmitted } from '../store/signUpSlice';
 
 export default function CompleteDetailsRoute() {
-  const dispatch = useAppDispatch();
-  const details = useAppSelector((state) => state.signUp.details);
+  const { details, saveDetails } = useProfile();
 
   return (
     <RequireLogin>
@@ -15,7 +13,7 @@ export default function CompleteDetailsRoute() {
         initialValues={details ?? undefined}
         onBack={() => router.back()}
         onNext={(submitted) => {
-          dispatch(detailsSubmitted(submitted));
+          saveDetails(submitted);
           router.push('/japan-address');
         }}
       />

@@ -1,21 +1,23 @@
 import { router } from 'expo-router';
 
 import RequireLogin from '../components/RequireLogin';
+import { useProfile } from '../hooks/useProfile';
 import JapanAddressScreen from '../screens/JapanAddressScreen';
-import { useAppDispatch, useAppSelector } from '../store';
-import { addressSubmitted } from '../store/signUpSlice';
 
+// Sign-up step: the user's first address in Japan. More can be added later
+// from Settings.
 export default function JapanAddressRoute() {
-  const dispatch = useAppDispatch();
-  const address = useAppSelector((state) => state.signUp.address);
+  const { japanAddresses, saveJapanAddress } = useProfile();
+  const first = japanAddresses.at(0);
 
   return (
     <RequireLogin>
       <JapanAddressScreen
-        initialValues={address ?? undefined}
+        initialValues={first}
         onBack={() => router.back()}
         onNext={(submitted) => {
-          dispatch(addressSubmitted(submitted));
+          // Coming back to this step changes the same address instead of adding one.
+          saveJapanAddress(submitted, first?.id);
           router.push('/philippine-address');
         }}
       />

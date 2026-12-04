@@ -6,11 +6,13 @@ import TextField from './TextField';
 
 type Props = {
   label: string;
-  icon: string;
+  icon?: string;
   /** The chosen value as shown to the user; empty when nothing is chosen. */
   value: string;
   placeholder?: string;
   errorText?: string;
+  /** Red outline without an error message under the field. */
+  invalid?: boolean;
   /** Hides the small arrow on the right; useful when the field is narrow. */
   hideChevron?: boolean;
   /** Opens the picker (calendar, clock, ...). */
@@ -26,6 +28,7 @@ export default function PickerField({
   value,
   placeholder,
   errorText,
+  invalid = false,
   hideChevron = false,
   onPress,
   style,
@@ -38,6 +41,7 @@ export default function PickerField({
         value={value}
         placeholder={placeholder}
         errorText={errorText}
+        invalid={invalid}
         editable={false}
         // The press target below is the control; keep the read-only input
         // itself out of the Tab order.

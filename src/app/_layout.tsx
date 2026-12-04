@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -8,7 +9,11 @@ import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/70
 import { PaperProvider } from 'react-native-paper';
 import { Provider as StoreProvider } from 'react-redux';
 
+import { TEST_LOGIN } from '../config';
+import { loadProfile } from '../storage/profile';
 import { store } from '../store';
+import { api } from '../store/api';
+import { profileRestored } from '../store/profileSlice';
 import { palette, theme } from '../theme';
 
 export default function RootLayout() {
@@ -19,9 +24,31 @@ export default function RootLayout() {
     PlusJakartaSans_700Bold,
   });
 
-  // Wait for the fonts so text doesn't flash in the system font; if they fail
-  // to load, carry on with the system font rather than showing nothing.
-  if (!fontsLoaded && !fontError) {
+  // Look for a sign-up saved on this device by an earlier session. Finding
+  // one makes this a returning user, who is taken straight to Home.
+  const [profileChecked, setProfileChecked] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    loadProfile().then((profile) => {
+      if (cancelled) return;
+      if (profile) {
+        store.dispatch(profileRestored(profile));
+        // TEMPORARY, part of the fake login: fetch an API token in the
+        // background with the shared test account, so screens that call the
+        // API keep working for a returning user.
+        store.dispatch(api.endpoints.login.initiate(TEST_LOGIN));
+      }
+      setProfileChecked(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Show nothing until the saved profile has been checked (so the login
+  // screen does not flash for a returning user) and the fonts are ready; if
+  // the fonts fail to load, carry on with the system font.
+  if (!profileChecked || (!fontsLoaded && !fontError)) {
     return null;
   }
 
@@ -29,7 +56,7 @@ export default function RootLayout() {
     <StoreProvider store={store}>
       <PaperProvider theme={theme}>
         {/* index is the login screen. Every other screen wraps itself in
-            RequireLogin, which sends the user back here without a token. */}
+            RequireLogin, which sends anyone who is not logged in back here. */}
         <Stack
           screenOptions={{
             headerShown: false,

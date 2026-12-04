@@ -4,14 +4,16 @@ import { useDispatch, useSelector } from 'react-redux';
 
 import { api } from './api';
 import authReducer from './authSlice';
+import ordersReducer from './ordersSlice';
 import pickupReducer from './pickupSlice';
-import signUpReducer from './signUpSlice';
+import profileReducer from './profileSlice';
 
 export const store = configureStore({
   reducer: {
     auth: authReducer,
-    signUp: signUpReducer,
+    profile: profileReducer,
     pickup: pickupReducer,
+    orders: ordersReducer,
     [api.reducerPath]: api.reducer,
   },
   middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(api.middleware),

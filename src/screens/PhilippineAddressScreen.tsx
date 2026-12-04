@@ -1,30 +1,30 @@
 import { useState } from 'react';
+import { StyleSheet } from 'react-native';
+import { Button } from 'react-native-paper';
 import { skipToken } from '@reduxjs/toolkit/query';
 
 import FormScreen from '../components/FormScreen';
 import SelectField from '../components/SelectField';
 import TextField from '../components/TextField';
 import { useGetPhilippineCitiesQuery, useGetPhilippineStatesQuery } from '../store/api';
+import { palette } from '../theme';
+import type { PhilippineAddress } from '../types';
 import { findPlace, namesOf } from '../utils/places';
-
-export type PhilippineAddress = {
-  /** Optional; empty when not given. */
-  postalCode: string;
-  state: string;
-  /** Backend ids of the selected places; null when the value is not from a list. */
-  stateId: number | null;
-  city: string;
-  cityId: number | null;
-  streetAddress: string;
-};
 
 type Errors = Partial<Record<keyof PhilippineAddress, string>>;
 
 type Props = {
   /** Values to pre-fill when the user comes back to this screen. */
   initialValues?: PhilippineAddress;
+  /**
+   * True when the screen is opened from Settings to change saved values,
+   * instead of as a step of sign-up: it gets its own title and a Save button.
+   */
+  editing?: boolean;
   onBack: () => void;
   onNext: (address: PhilippineAddress) => void;
+  /** When set, the form shows a button that removes this saved address. */
+  onRemove?: () => void;
 };
 
 const EMPTY_ADDRESS: PhilippineAddress = {
@@ -41,7 +41,13 @@ function formatPostalCode(text: string): string {
   return text.replace(/\D/g, '').slice(0, 4);
 }
 
-export default function PhilippineAddressScreen({ initialValues, onBack, onNext }: Props) {
+export default function PhilippineAddressScreen({
+  initialValues,
+  editing = false,
+  onBack,
+  onNext,
+  onRemove,
+}: Props) {
   const [address, setAddress] = useState<PhilippineAddress>(initialValues ?? EMPTY_ADDRESS);
   const [errors, setErrors] = useState<Errors>({});
 
@@ -134,10 +140,14 @@ export default function PhilippineAddressScreen({ initialValues, onBack, onNext 
   return (
     <FormScreen
       title="Philippine Address"
-      subtitle="Your address in the Philippines. Fields marked * are required."
+      subtitle={
+        editing
+          ? `${initialValues ? 'Update your' : 'Add an'} address in the Philippines. Fields marked * are required.`
+          : 'Your address in the Philippines. Fields marked * are required.'
+      }
       onBack={onBack}
       onNext={handleNext}
-      nextLabel="Finish"
+      nextLabel={editing ? 'Save' : 'Finish'}
       nextIcon="check"
     >
       <TextField
@@ -183,6 +193,23 @@ export default function PhilippineAddressScreen({ initialValues, onBack, onNext 
         numberOfLines={3}
         autoComplete="street-address"
       />
+      {onRemove ? (
+        <Button
+          mode="text"
+          icon="trash-can-outline"
+          textColor={palette.error}
+          onPress={onRemove}
+          style={styles.remove}
+        >
+          Remove this address
+        </Button>
+      ) : null}
     </FormScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  remove: {
+    alignSelf: 'flex-start',
+  },
+});

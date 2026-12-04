@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, TextInput } from 'react-native-paper';
+import { StyleSheet } from 'react-native';
+import { ActivityIndicator, Button, TextInput } from 'react-native-paper';
 import { skipToken } from '@reduxjs/toolkit/query';
 
 import FormScreen from '../components/FormScreen';
 import SelectField from '../components/SelectField';
 import TextField from '../components/TextField';
-import { JAPAN_COUNTRY_ID } from '../data/japan';
+import { JAPAN_COUNTRY_ID } from '../config';
 import {
   useGetCitiesQuery,
   useGetStatesQuery,
@@ -13,35 +14,28 @@ import {
   useLazyGetCitiesQuery,
   useLazyGetStatesQuery,
   useLazyGetTownByPostalCodeQuery,
-  type PostalTown,
 } from '../store/api';
-import { findPlace, namesOf } from '../utils/places';
 import { palette } from '../theme';
+import type { JapanAddress, PostalTown } from '../types';
+import { findPlace, namesOf } from '../utils/places';
 
-export type Address = {
-  postalCode: string;
-  prefecture: string;
-  /** Backend ids of the selected places; null when the value is not from a list. */
-  prefectureId: number | null;
-  city: string;
-  cityId: number | null;
-  town: string;
-  townId: number | null;
-  streetAddress: string;
-  /** Optional; empty when not given. */
-  apartment: string;
-};
-
-type Errors = Partial<Record<keyof Address, string>>;
+type Errors = Partial<Record<keyof JapanAddress, string>>;
 
 type Props = {
   /** Values to pre-fill when the user comes back to this screen. */
-  initialValues?: Address;
+  initialValues?: JapanAddress;
+  /**
+   * True when the screen is opened from Settings to change saved values,
+   * instead of as a step of sign-up: it gets its own title and a Save button.
+   */
+  editing?: boolean;
   onBack: () => void;
-  onNext: (address: Address) => void;
+  onNext: (address: JapanAddress) => void;
+  /** When set, the form shows a button that removes this saved address. */
+  onRemove?: () => void;
 };
 
-const EMPTY_ADDRESS: Address = {
+const EMPTY_ADDRESS: JapanAddress = {
   postalCode: '',
   prefecture: '',
   prefectureId: null,
@@ -60,8 +54,14 @@ function formatPostalCode(text: string): string {
   return trimmed.length > 3 ? `${trimmed.slice(0, 3)}-${trimmed.slice(3)}` : trimmed;
 }
 
-export default function JapanAddressScreen({ initialValues, onBack, onNext }: Props) {
-  const [address, setAddress] = useState<Address>(initialValues ?? EMPTY_ADDRESS);
+export default function JapanAddressScreen({
+  initialValues,
+  editing = false,
+  onBack,
+  onNext,
+  onRemove,
+}: Props) {
+  const [address, setAddress] = useState<JapanAddress>(initialValues ?? EMPTY_ADDRESS);
   const [errors, setErrors] = useState<Errors>({});
 
   // Each list depends on the selection above it: prefecture -> cities -> towns.
@@ -150,7 +150,7 @@ export default function JapanAddressScreen({ initialValues, onBack, onNext }: Pr
     setPostalStatus('idle');
   };
 
-  const clearErrors = (...fields: (keyof Address)[]) =>
+  const clearErrors = (...fields: (keyof JapanAddress)[]) =>
     setErrors((current) => {
       const next = { ...current };
       for (const field of fields) delete next[field];
@@ -224,7 +224,7 @@ export default function JapanAddressScreen({ initialValues, onBack, onNext }: Pr
     }
   };
 
-  const validate = (candidate: Address): Errors => {
+  const validate = (candidate: JapanAddress): Errors => {
     const next: Errors = {};
     const postalDigits = candidate.postalCode.replace(/\D/g, '');
     if (!postalDigits) {
@@ -271,7 +271,7 @@ export default function JapanAddressScreen({ initialValues, onBack, onNext }: Pr
       postalTown.cityId === selectedCity?.id &&
       postalTown.name.toUpperCase() === selectedTown.name.toUpperCase();
     // Typed values that match a list entry are saved in the list's spelling.
-    const candidate: Address = {
+    const candidate: JapanAddress = {
       postalCode: address.postalCode.trim(),
       prefecture: selectedPrefecture?.name ?? address.prefecture.trim(),
       prefectureId: selectedPrefecture?.id ?? null,
@@ -294,9 +294,15 @@ export default function JapanAddressScreen({ initialValues, onBack, onNext }: Pr
   return (
     <FormScreen
       title="Japan Address"
-      subtitle="Where do you live? Fields marked * are required."
+      subtitle={
+        editing
+          ? `${initialValues ? 'Update your' : 'Add an'} address in Japan. Fields marked * are required.`
+          : 'Where do you live? Fields marked * are required.'
+      }
       onBack={onBack}
       onNext={handleNext}
+      nextLabel={editing ? 'Save' : undefined}
+      nextIcon={editing ? 'check' : undefined}
     >
       <TextField
         label="Postal Code *"
@@ -378,6 +384,23 @@ export default function JapanAddressScreen({ initialValues, onBack, onNext }: Pr
         multiline
         numberOfLines={3}
       />
+      {onRemove ? (
+        <Button
+          mode="text"
+          icon="trash-can-outline"
+          textColor={palette.error}
+          onPress={onRemove}
+          style={styles.remove}
+        >
+          Remove this address
+        </Button>
+      ) : null}
     </FormScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  remove: {
+    alignSelf: 'flex-start',
+  },
+});

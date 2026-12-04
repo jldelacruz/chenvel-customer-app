@@ -5,15 +5,15 @@ import HomeScreen from '../screens/HomeScreen';
 import { useAppSelector } from '../store';
 
 export default function HomeRoute() {
-  const firstName = useAppSelector((state) => state.signUp.details?.firstName);
+  const firstName = useAppSelector((state) => state.profile.details?.firstName);
 
   return (
     <RequireLogin>
       <HomeScreen
         firstName={firstName}
-        // The Orders screen will be added later.
-        onOpenOrders={() => {}}
+        onOpenOrders={() => router.push('/orders')}
         onOpenPickups={() => router.push('/pickups')}
+        onOpenSettings={() => router.push('/settings')}
       />
     </RequireLogin>
   );

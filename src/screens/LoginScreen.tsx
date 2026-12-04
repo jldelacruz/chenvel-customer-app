@@ -4,27 +4,20 @@ import { Icon, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import PrimaryButton from '../components/PrimaryButton';
-import { useLoginMutation, type LoginRequest } from '../store/api';
-import { fonts, palette } from '../theme';
+import { TEST_LOGIN } from '../config';
+import { useLoginMutation } from '../store/api';
+import { fonts, palette, shadows } from '../theme';
 
 type Props = {
   onLogin: () => void;
-};
-
-// TEMPORARY: until Facebook login is wired up, the button signs in with this
-// shared test account so the app has a JWT for its API calls. These ship
-// inside the app, so remove them before any real release.
-const TEST_LOGIN: LoginRequest = {
-  userName: 'csi.testing',
-  password: 'testing@',
-  latitude: 0,
-  longitude: 0,
 };
 
 export default function LoginScreen({ onLogin }: Props) {
   const insets = useSafeAreaInsets();
   const [login, { isLoading, isError }] = useLoginMutation();
 
+  // TEMPORARY: signs in with the shared test account from config.ts until
+  // real Facebook login is wired up.
   const handleFacebookLogin = async () => {
     try {
       // authSlice picks the JWT out of the response and stores it.
@@ -50,7 +43,7 @@ export default function LoginScreen({ onLogin }: Props) {
           end={{ x: 1, y: 1 }}
           style={styles.mark}
         >
-          <Icon source="hand-wave-outline" size={34} color="#FFFFFF" />
+          <Icon source="hand-wave-outline" size={34} color={palette.onPrimary} />
         </LinearGradient>
 
         <Text style={styles.title}>Welcome</Text>
@@ -112,7 +105,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 28,
-    boxShadow: '0 12px 28px rgba(26, 86, 219, 0.3)',
+    boxShadow: shadows.brandMark,
   },
   title: {
     fontFamily: fonts.bold,

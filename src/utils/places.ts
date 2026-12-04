@@ -1,4 +1,4 @@
-import type { Place } from '../store/api';
+import type { Place } from '../types';
 
 export const NO_OPTIONS: readonly string[] = [];
 

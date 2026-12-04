@@ -1,14 +1,15 @@
-import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
+import {
+  createApi,
+  fetchBaseQuery,
+  type BaseQueryFn,
+  type FetchArgs,
+  type FetchBaseQueryError,
+} from '@reduxjs/toolkit/query/react';
 
+import { API_BASE_URL, TEST_LOGIN } from '../config';
+import type { Place, PostalTown } from '../types';
+import { tokenRefreshed } from './actions';
 import type { RootState } from './index';
-
-/** A state (prefecture), city or town as shown in a dropdown. */
-export type Place = {
-  id: number;
-  name: string;
-  /** Only towns have one: 7 digits, no hyphen. */
-  postalCode?: string;
-};
 
 export type LoginRequest = {
   userName: string;
@@ -25,16 +26,6 @@ export type LoginResponse = {
   expiration: number;
 };
 
-/** The town a postal code belongs to, with the ids of its city and state. */
-export type PostalTown = {
-  id: number;
-  /** Empty when the code maps to a city's catch-all entry and not a named town. */
-  name: string;
-  cityId: number;
-  stateId: number;
-};
-
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://testing.chenvel.com/api';
 
 // Turns the raw response into a clean option list: deleted rows and blank or
 // symbol-only names (such as "*") dropped, names trimmed, repeated names
@@ -91,21 +82,80 @@ function toPostalTown(response: unknown): PostalTown | null {
   };
 }
 
+// Reduces the item list to its names: deleted and blank entries dropped,
+// repeats removed (ignoring letter case), sorted alphabetically.
+function toItemNames(response: unknown): string[] {
+  const wrapped = (response as { data?: unknown } | null)?.data;
+  const rows: unknown[] = Array.isArray(response) ? response : Array.isArray(wrapped) ? wrapped : [];
+
+  const names = new Map<string, string>();
+  for (const row of rows) {
+    // Tolerates both a list of names and a list of item records.
+    const record = (typeof row === 'string' ? { name: row } : (row ?? {})) as {
+      name?: unknown;
+      isDeleted?: unknown;
+    };
+    if (record.isDeleted === true || typeof record.name !== 'string') continue;
+    const name = record.name.trim();
+    if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
+  }
+  return [...names.values()].sort((a, b) => a.localeCompare(b));
+}
+
+const LOGIN_URL = 'user/login';
+
+const rawBaseQuery = fetchBaseQuery({
+  baseUrl: API_BASE_URL,
+  prepareHeaders: (headers, { getState }) => {
+    const token = (getState() as RootState).auth.token;
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    headers.set('Accept', 'application/json');
+    return headers;
+  },
+});
+
+// One sign-in shared by every request that is waiting for a new token, so
+// several rejected requests at once do not each sign in separately.
+let signingIn: Promise<string | null> | null = null;
+
+// Wraps every request: when the server answers 401 (no token yet, or the
+// token has expired; they last about 8 hours), sign in again and repeat the
+// request once with the new token.
+// TEMPORARY, part of the fake login: this signs in with the shared test
+// account. With real login it should use the refresh token instead.
+const baseQueryWithSignIn: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (
+  args,
+  queryApi,
+  extraOptions,
+) => {
+  const result = await rawBaseQuery(args, queryApi, extraOptions);
+  const url = typeof args === 'string' ? args : args.url;
+  if (result.error?.status !== 401 || url === LOGIN_URL) return result;
+
+  signingIn ??= (async () => {
+    const login = await rawBaseQuery(
+      { url: LOGIN_URL, method: 'POST', body: TEST_LOGIN },
+      queryApi,
+      extraOptions,
+    );
+    return (login.data as LoginResponse | undefined)?.token ?? null;
+  })().finally(() => {
+    signingIn = null;
+  });
+
+  const token = await signingIn;
+  if (!token) return result;
+  queryApi.dispatch(tokenRefreshed(token));
+  return rawBaseQuery(args, queryApi, extraOptions);
+};
+
 export const api = createApi({
   reducerPath: 'api',
-  baseQuery: fetchBaseQuery({
-    baseUrl: BASE_URL,
-    prepareHeaders: (headers, { getState }) => {
-      const token = (getState() as RootState).auth.token;
-      if (token) headers.set('Authorization', `Bearer ${token}`);
-      headers.set('Accept', 'application/json');
-      return headers;
-    },
-  }),
+  baseQuery: baseQueryWithSignIn,
   endpoints: (builder) => ({
     /** Signs in and returns the JWT; authSlice stores it for later requests. */
     login: builder.mutation<LoginResponse, LoginRequest>({
-      query: (credentials) => ({ url: 'user/login', method: 'POST', body: credentials }),
+      query: (credentials) => ({ url: LOGIN_URL, method: 'POST', body: credentials }),
     }),
     /** The states (prefectures) of a country, e.g. 116 for Japan. */
     getStates: builder.query<Place[], number>({
@@ -127,6 +177,11 @@ export const api = createApi({
       query: (cityId) => `towns/${cityId}`,
       transformResponse: toPlaces,
     }),
+    /** Names of the items a package can contain, for the Package Items screen. */
+    getInvoiceItems: builder.query<string[], void>({
+      query: () => 'invoice/items',
+      transformResponse: toItemNames,
+    }),
     /** The Philippine states (provinces). */
     getPhilippineStates: builder.query<Place[], void>({
       query: () => 'statesPH',
@@ -141,6 +196,7 @@ export const api = createApi({
 });
 
 export const {
+  useGetInvoiceItemsQuery,
   useGetPhilippineStatesQuery,
   useGetPhilippineCitiesQuery,
   useGetStatesQuery,
