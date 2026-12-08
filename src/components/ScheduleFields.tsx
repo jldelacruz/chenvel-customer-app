@@ -10,6 +10,7 @@ import {
   toIsoDate,
   toTimeText,
 } from '../utils/dateTime';
+import DropdownField, { type DropdownOption } from './DropdownField';
 import PickerField from './PickerField';
 import TextField from './TextField';
 
@@ -35,6 +36,19 @@ type Options = {
   initial?: Partial<ScheduleValues>;
   /** When true, the two quantities may not both be empty or zero. */
   requireBoxes?: boolean;
+  /**
+   * When set, the two times are chosen from these fixed lists with dropdowns
+   * (and start on the given defaults) instead of with the clock picker.
+   */
+  timeChoices?: TimeChoices;
+};
+
+export type TimeChoices = {
+  from: readonly DropdownOption[];
+  to: readonly DropdownOption[];
+  /** The values (24-hour HH:mm) selected when the form opens. */
+  defaultFrom: string;
+  defaultTo: string;
 };
 
 type Errors = Partial<Record<'date' | 'timeFrom' | 'timeTo' | 'quantity', string>>;
@@ -58,10 +72,10 @@ function hoursAndMinutes(time: string, fallbackHours: number) {
  * State and validation for the date, time window and box quantity fields that
  * the pickup and box-order forms share. Pass the result to <ScheduleFields>.
  */
-export function useScheduleForm({ kind, initial, requireBoxes = false }: Options) {
+export function useScheduleForm({ kind, initial, requireBoxes = false, timeChoices }: Options) {
   const [date, setDate] = useState(initial?.date ?? '');
-  const [timeFrom, setTimeFrom] = useState(initial?.timeFrom ?? '');
-  const [timeTo, setTimeTo] = useState(initial?.timeTo ?? '');
+  const [timeFrom, setTimeFrom] = useState(initial?.timeFrom ?? timeChoices?.defaultFrom ?? '');
+  const [timeTo, setTimeTo] = useState(initial?.timeTo ?? timeChoices?.defaultTo ?? '');
   // The quantities start at 0 instead of empty.
   const [regularQty, setRegularQty] = useState(String(initial?.regularQty ?? 0));
   const [halfQty, setHalfQty] = useState(String(initial?.halfQty ?? 0));
@@ -102,6 +116,7 @@ export function useScheduleForm({ kind, initial, requireBoxes = false }: Options
 
   return {
     kind,
+    timeChoices,
     date,
     setDate,
     timeFrom,
@@ -127,8 +142,12 @@ type Props = {
 // The date field, the two time fields and the two quantity fields, together
 // with the calendar and clock pickers they open.
 export default function ScheduleFields({ form }: Props) {
-  const { kind, date, timeFrom, timeTo, regularQty, halfQty, errors, openPicker } = form;
+  const { kind, timeChoices, date, timeFrom, timeTo, regularQty, halfQty, errors, openPicker } =
+    form;
   const closePicker = () => form.setOpenPicker(null);
+  // Opening one dropdown closes the other, since both share openPicker.
+  const toggle = (picker: 'timeFrom' | 'timeTo') =>
+    form.setOpenPicker(openPicker === picker ? null : picker);
 
   return (
     <>
@@ -139,26 +158,58 @@ export default function ScheduleFields({ form }: Props) {
         errorText={errors.date}
         onPress={() => form.setOpenPicker('date')}
       />
-      <View style={styles.row}>
-        <PickerField
-          label="Time (from) *"
-          icon="clock-outline"
-          value={timeFrom ? formatTime(timeFrom) : ''}
-          errorText={errors.timeFrom}
-          onPress={() => form.setOpenPicker('timeFrom')}
-          hideChevron
-          style={styles.half}
-        />
-        <PickerField
-          label="Time (to) *"
-          icon="clock-outline"
-          value={timeTo ? formatTime(timeTo) : ''}
-          errorText={errors.timeTo}
-          onPress={() => form.setOpenPicker('timeTo')}
-          hideChevron
-          style={styles.half}
-        />
-      </View>
+      {timeChoices ? (
+        <View style={styles.row}>
+          <DropdownField
+            label="Time (from) *"
+            value={timeFrom}
+            onChange={(value) => {
+              form.setTimeFrom(value);
+              form.clearError('timeFrom');
+              form.clearError('timeTo');
+            }}
+            options={timeChoices.from}
+            open={openPicker === 'timeFrom'}
+            onToggle={() => toggle('timeFrom')}
+            errorText={errors.timeFrom}
+            style={styles.half}
+          />
+          <DropdownField
+            label="Time (to) *"
+            value={timeTo}
+            onChange={(value) => {
+              form.setTimeTo(value);
+              form.clearError('timeTo');
+            }}
+            options={timeChoices.to}
+            open={openPicker === 'timeTo'}
+            onToggle={() => toggle('timeTo')}
+            errorText={errors.timeTo}
+            style={styles.half}
+          />
+        </View>
+      ) : (
+        <View style={styles.row}>
+          <PickerField
+            label="Time (from) *"
+            icon="clock-outline"
+            value={timeFrom ? formatTime(timeFrom) : ''}
+            errorText={errors.timeFrom}
+            onPress={() => form.setOpenPicker('timeFrom')}
+            hideChevron
+            style={styles.half}
+          />
+          <PickerField
+            label="Time (to) *"
+            icon="clock-outline"
+            value={timeTo ? formatTime(timeTo) : ''}
+            errorText={errors.timeTo}
+            onPress={() => form.setOpenPicker('timeTo')}
+            hideChevron
+            style={styles.half}
+          />
+        </View>
+      )}
       <View style={styles.row}>
         <TextField
           label="Regular (Qty)"
@@ -209,7 +260,7 @@ export default function ScheduleFields({ form }: Props) {
       <TimePickerModal
         locale="en"
         label={`${kind} from`}
-        visible={openPicker === 'timeFrom'}
+        visible={!timeChoices && openPicker === 'timeFrom'}
         {...hoursAndMinutes(timeFrom, 9)}
         onDismiss={closePicker}
         onConfirm={({ hours, minutes }) => {
@@ -221,7 +272,7 @@ export default function ScheduleFields({ form }: Props) {
       <TimePickerModal
         locale="en"
         label={`${kind} until`}
-        visible={openPicker === 'timeTo'}
+        visible={!timeChoices && openPicker === 'timeTo'}
         {...hoursAndMinutes(timeTo, 17)}
         onDismiss={closePicker}
         onConfirm={({ hours, minutes }) => {
@@ -235,8 +286,11 @@ export default function ScheduleFields({ form }: Props) {
 }
 
 const styles = StyleSheet.create({
+  // Aligned to the top so that an open dropdown in one column does not
+  // stretch the field beside it.
   row: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
     gap: 10,
   },
   half: {

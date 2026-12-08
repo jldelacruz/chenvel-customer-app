@@ -15,6 +15,8 @@ type Props = {
   invalid?: boolean;
   /** Hides the small arrow on the right; useful when the field is narrow. */
   hideChevron?: boolean;
+  /** The icon used for that arrow; a down arrow unless set. */
+  chevron?: string;
   /** Opens the picker (calendar, clock, ...). */
   onPress: () => void;
   style?: StyleProp<ViewStyle>;
@@ -30,6 +32,7 @@ export default function PickerField({
   errorText,
   invalid = false,
   hideChevron = false,
+  chevron = 'chevron-down',
   onPress,
   style,
 }: Props) {
@@ -49,7 +52,7 @@ export default function PickerField({
         containerStyle={styles.field}
         right={
           hideChevron ? undefined : (
-            <TextInput.Icon icon="chevron-down" color={palette.muted} tabIndex={-1} />
+            <TextInput.Icon icon={chevron} color={palette.muted} tabIndex={-1} />
           )
         }
       />
