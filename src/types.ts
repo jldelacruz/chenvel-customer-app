@@ -57,6 +57,8 @@ export type SavedPhilippineAddress = PhilippineAddress & { id: string };
 
 /** The user's details and addresses, as kept on the device. */
 export type SavedProfile = {
+  /** The backend's id of this customer; missing in profiles saved before it existed. */
+  userId?: number;
   details: CustomerDetails;
   /** At least one; the first is the one entered during sign-up. */
   japanAddresses: SavedJapanAddress[];
