@@ -24,6 +24,11 @@ export type CustomerDetails = {
   middleName: string;
   email: string;
   contactNumber: string;
+  /** The agent the customer books through, as typed; checked against the backend. */
+  agentName: string;
+  /** Backend ids of that agent and its company; null until the name has been checked. */
+  agentId: number | null;
+  companyId: number | null;
 };
 
 export type JapanAddress = {

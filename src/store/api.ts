@@ -8,6 +8,7 @@ import {
 
 import { API_BASE_URL, TEST_LOGIN } from "../config";
 import type { CustomerDetails, Place, PostalTown } from "../types";
+import type { PickupRequest } from "../utils/pickupRequest";
 import { tokenRefreshed } from "./actions";
 import type { RootState } from "./index";
 
@@ -195,10 +196,10 @@ export const api = createApi({
 		}),
 		/** Creates the customer's user record from the Complete Details screen. */
 		addCustomerUser: builder.mutation<{ id: number }, CustomerDetails>({
-			query: (details) => ({
-				url: "customer/add/customeruser",
+			query: ({ agentName, agentId, companyId, ...details }) => ({
+				url: "customer/details",
 				method: "POST",
-				body: details,
+				body: { ...details, agent: agentId ?? 0, company: companyId ?? 0 },
 			}),
 			// The server answers with the saved record; only its id is needed.
 			transformResponse: (response: unknown) => {
@@ -211,9 +212,38 @@ export const api = createApi({
 		/** Saves a Japan or Philippine address for the customer with this user id. */
 		addCustomerAddress: builder.mutation<unknown, CustomerAddressRequest>({
 			query: (address) => ({
-				url: "customer/add/customerAddress",
+				url: "customer/address",
 				method: "POST",
 				body: address,
+			}),
+		}),
+		/**
+		 * Finds an agent by name (letter case ignored) and returns its id and
+		 * its company's id. Fails with status 404 when there is no such agent.
+		 */
+		getAgentByName: builder.query<
+			{ agentId: number; companyId: number },
+			string
+		>({
+			query: (name) => ({ url: "agent/name", params: { name } }),
+			transformResponse: (response: unknown) => {
+				const { agent, company } = (response ?? {}) as {
+					agent?: unknown;
+					company?: unknown;
+				};
+				const agentId = Number(agent);
+				const companyId = Number(company);
+				if (!Number.isInteger(agentId) || !Number.isInteger(companyId))
+					throw new Error("The server did not return the agent's ids");
+				return { agentId, companyId };
+			},
+		}),
+		/** Schedules a pickup; the body matches the backend's PickupFormModel. */
+		addPickup: builder.mutation<unknown, PickupRequest>({
+			query: (pickup) => ({
+				url: "pickup",
+				method: "POST",
+				body: pickup,
 			}),
 		}),
 		/** The states (prefectures) of a country, e.g. 116 for Japan. */
@@ -255,6 +285,7 @@ export const api = createApi({
 });
 
 export const {
+	useAddPickupMutation,
 	useAddCustomerAddressMutation,
 	useAddCustomerUserMutation,
 	useGetInvoiceItemsQuery,
@@ -263,6 +294,7 @@ export const {
 	useGetStatesQuery,
 	useGetCitiesQuery,
 	useGetTownsQuery,
+	useLazyGetAgentByNameQuery,
 	useLazyGetStatesQuery,
 	useLazyGetCitiesQuery,
 	useLazyGetTownByPostalCodeQuery,
