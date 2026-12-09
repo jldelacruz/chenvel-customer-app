@@ -21,6 +21,8 @@ type Props = {
    * instead of as a step of sign-up: it gets its own title and a Save button.
    */
   editing?: boolean;
+  /** True while the address is being sent to the server. */
+  saving?: boolean;
   onBack: () => void;
   onNext: (address: PhilippineAddress) => void;
   /** When set, the form shows a button that removes this saved address. */
@@ -44,6 +46,7 @@ function formatPostalCode(text: string): string {
 export default function PhilippineAddressScreen({
   initialValues,
   editing = false,
+  saving = false,
   onBack,
   onNext,
   onRemove,
@@ -147,6 +150,7 @@ export default function PhilippineAddressScreen({
       }
       onBack={onBack}
       onNext={handleNext}
+      loading={saving}
       nextLabel={editing ? 'Save' : 'Finish'}
       nextIcon="check"
     >

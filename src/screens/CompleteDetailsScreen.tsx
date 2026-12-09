@@ -14,6 +14,8 @@ type Props = {
    * instead of as a step of sign-up: it gets its own title and a Save button.
    */
   editing?: boolean;
+  /** True while the details are being sent to the server. */
+  saving?: boolean;
   onBack: () => void;
   onNext: (details: CustomerDetails) => void;
 };
@@ -46,6 +48,7 @@ function validate(details: CustomerDetails): Errors {
 export default function CompleteDetailsScreen({
   initialValues,
   editing = false,
+  saving = false,
   onBack,
   onNext,
 }: Props) {
@@ -82,6 +85,7 @@ export default function CompleteDetailsScreen({
       }
       onBack={onBack}
       onNext={handleNext}
+      loading={saving}
       nextLabel={editing ? 'Save' : undefined}
       nextIcon={editing ? 'check' : undefined}
     >

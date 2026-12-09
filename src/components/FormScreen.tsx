@@ -12,6 +12,8 @@ type Props = {
   /** Text and icon of the bottom button; "Next" with an arrow unless set. */
   nextLabel?: string;
   nextIcon?: string;
+  /** Shows a spinner on the bottom button and ignores presses. */
+  loading?: boolean;
   children: React.ReactNode;
 };
 
@@ -48,6 +50,7 @@ export default function FormScreen({
   onNext,
   nextLabel = 'Next',
   nextIcon = 'arrow-right',
+  loading = false,
   children,
 }: Props) {
   const scrollRef = useRef<ScrollViewHandle>(null);
@@ -113,7 +116,13 @@ export default function FormScreen({
       contentRef={contentRef}
       scrollContentStyle={keyboardOpen && { paddingBottom: KEYBOARD_SCROLL_ROOM }}
       footer={
-        <PrimaryButton label={nextLabel} icon={nextIcon} iconPosition="right" onPress={handleNext} />
+        <PrimaryButton
+          label={nextLabel}
+          icon={nextIcon}
+          iconPosition="right"
+          loading={loading}
+          onPress={handleNext}
+        />
       }
     >
       <ScrollToFieldContext.Provider value={scrollToField}>

@@ -13,6 +13,8 @@ import { loggedOut } from './actions';
 // The user's own details and addresses. Sign-up fills in the details and the
 // first address of each kind; Settings can change them and add more addresses.
 type ProfileState = {
+  /** The backend's id of this customer, known once the details have been sent. */
+  userId: number | null;
   details: CustomerDetails | null;
   japanAddresses: SavedJapanAddress[];
   philippineAddresses: SavedPhilippineAddress[];
@@ -21,6 +23,7 @@ type ProfileState = {
 };
 
 const initialState: ProfileState = {
+  userId: null,
   details: null,
   japanAddresses: [],
   philippineAddresses: [],
@@ -40,6 +43,7 @@ const profileSlice = createSlice({
   reducers: {
     // A profile saved by an earlier session was found on the device.
     profileRestored: (state, action: PayloadAction<SavedProfile>) => {
+      state.userId = action.payload.userId ?? null;
       state.details = action.payload.details;
       state.japanAddresses = action.payload.japanAddresses;
       state.philippineAddresses = action.payload.philippineAddresses;
@@ -47,6 +51,9 @@ const profileSlice = createSlice({
     },
     detailsSaved: (state, action: PayloadAction<CustomerDetails>) => {
       state.details = action.payload;
+    },
+    userIdSaved: (state, action: PayloadAction<number>) => {
+      state.userId = action.payload;
     },
     japanAddressSaved: (state, action: PayloadAction<{ id: string; address: JapanAddress }>) => {
       upsert(state.japanAddresses, { ...action.payload.address, id: action.payload.id });
@@ -74,6 +81,7 @@ const profileSlice = createSlice({
 export const {
   profileRestored,
   detailsSaved,
+  userIdSaved,
   japanAddressSaved,
   japanAddressRemoved,
   philippineAddressSaved,
@@ -82,9 +90,9 @@ export const {
 
 /** The complete profile, or null while a part of sign-up is still missing. */
 export function selectCompleteProfile(state: { profile: ProfileState }): SavedProfile | null {
-  const { details, japanAddresses, philippineAddresses } = state.profile;
+  const { userId, details, japanAddresses, philippineAddresses } = state.profile;
   if (!details || japanAddresses.length === 0 || philippineAddresses.length === 0) return null;
-  return { details, japanAddresses, philippineAddresses };
+  return { ...(userId !== null ? { userId } : null), details, japanAddresses, philippineAddresses };
 }
 
 /** True once sign-up is complete: details plus at least one address of each kind. */
