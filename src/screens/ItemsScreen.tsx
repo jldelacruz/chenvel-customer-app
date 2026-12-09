@@ -11,6 +11,11 @@ import { fonts, palette } from '../theme';
 import type { PickupItem } from '../types';
 
 type Props = {
+  /** Says which box this is: "Please input the items of the first box (Regular)." */
+  subtitle: string;
+  /** A short "Box 1 of 3" note shown above the list. */
+  progress: string;
+  /** The items already listed for this box. */
   items: readonly PickupItem[];
   /** Names offered in the item picker; the user can also type a new one. */
   itemOptions: readonly string[];
@@ -30,6 +35,8 @@ type FormError = { field: 'name' | 'quantity' | 'list'; message: string };
 const MAX_QUANTITY = 999;
 
 export default function ItemsScreen({
+  subtitle,
+  progress,
   items,
   itemOptions,
   itemOptionsLoading,
@@ -80,7 +87,7 @@ export default function ItemsScreen({
   return (
     <ScreenLayout
       title="Package Items"
-      subtitle="List down the items inside your package."
+      subtitle={subtitle}
       onBack={onBack}
       scrollRef={scrollRef}
       footer={
@@ -92,6 +99,10 @@ export default function ItemsScreen({
         />
       }
     >
+      <View style={styles.progress}>
+        <Text style={styles.progressText}>{progress}</Text>
+      </View>
+
       {items.length === 0 ? (
         <EmptyState icon="package-variant" message="No items yet. Add your first one below." />
       ) : (
@@ -168,6 +179,21 @@ export default function ItemsScreen({
 const FIELD_HEIGHT = 50;
 
 const styles = StyleSheet.create({
+  // A small pill saying which box of how many this is.
+  progress: {
+    alignSelf: 'flex-start',
+    backgroundColor: palette.tint,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginBottom: 14,
+  },
+  progressText: {
+    fontFamily: fonts.semiBold,
+    fontSize: 13,
+    lineHeight: 18,
+    color: palette.primary,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

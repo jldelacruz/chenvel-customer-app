@@ -24,12 +24,16 @@ export type CustomerDetails = {
   middleName: string;
   email: string;
   contactNumber: string;
-  /** The agent the customer books through, as typed; checked against the backend. */
+  /** The company (agent) the customer books through, entered on its own screen
+   *  before these details and checked against the backend. */
   agentName: string;
   /** Backend ids of that agent and its company; null until the name has been checked. */
   agentId: number | null;
   companyId: number | null;
 };
+
+/** The company (agent) a customer books through, as chosen on the company screen. */
+export type AgentInfo = Pick<CustomerDetails, 'agentName' | 'agentId' | 'companyId'>;
 
 export type JapanAddress = {
   postalCode: string;
@@ -70,6 +74,18 @@ export type SavedProfile = {
   philippineAddresses: SavedPhilippineAddress[];
 };
 
+/**
+ * A sign-up that has been started but not finished, as kept on the device so
+ * that reopening the app continues at the next unfinished form.
+ */
+export type SignUpProgress = {
+  agent: AgentInfo | null;
+  userId: number | null;
+  details: CustomerDetails | null;
+  japanAddresses: SavedJapanAddress[];
+  philippineAddresses: SavedPhilippineAddress[];
+};
+
 /** When a pickup should happen, as entered on the Pickup Schedule screen. */
 export type PickupSchedule = {
   /** The pickup day, as YYYY-MM-DD. */
@@ -90,12 +106,31 @@ export type PickupItem = {
 };
 
 /** Where a pickup is in its life: waiting in the queue, given a slot, or collected. */
-export type PickupStatus = 'Lined-up' | 'Scheduled' | 'Picked-up';
+export type PickupStatus = 'LINED-UP' | 'Scheduled' | 'Picked-up';
 
-/** A scheduled pickup as listed on the Pickups screen. */
+/**
+ * A pickup the user has scheduled, as kept on the device and listed on the
+ * Pickups screen.
+ */
 export type Pickup = {
-  id: number;
+  /** Made on the device; the server does not return an id the app can use. */
+  id: string;
   status: PickupStatus;
+  /** When the user finished scheduling it, as an ISO date-time. */
+  createdAt: string;
+  note: string;
+  /**
+   * Only on pickups saved before items were listed per box. The items of
+   * newer pickups are kept separately, one PickupBox per box.
+   */
+  items?: PickupItem[];
+  /** The address in Japan chosen on the Pickup Address screen; missing on older saved pickups. */
+  address?: SavedJapanAddress;
+  /**
+   * The address in the Philippines chosen on the Delivery Address screen.
+   * Kept on the device only; it is not sent to the server.
+   */
+  deliveryAddress?: SavedPhilippineAddress;
   /** The scheduled day, as YYYY-MM-DD. */
   scheduledDate: string;
   /** Start and end of the pickup window, as 24-hour HH:mm. */
@@ -106,7 +141,24 @@ export type Pickup = {
   halfQty: number;
 };
 
-export type OrderStatus = 'Processing' | 'In Transit' | 'Delivered';
+export type BoxSize = 'Regular' | 'Half';
+
+/**
+ * One box of a pickup and what is inside it. Kept on the device separately
+ * from the pickup itself and linked to it by pickupId.
+ */
+export type PickupBox = {
+  id: string;
+  /** The id of the Pickup this box belongs to. */
+  pickupId: string;
+  /** 1 for the first box of the pickup, 2 for the second, and so on. */
+  boxNumber: number;
+  size: BoxSize;
+  items: PickupItem[];
+};
+
+/** A newly placed order starts as LINED-UP. */
+export type OrderStatus = 'LINED-UP' | 'Processing' | 'In Transit' | 'Delivered';
 
 /** An order for empty boxes, as entered on the Order a Box screen. */
 export type EmptyBoxOrder = {
@@ -120,12 +172,28 @@ export type EmptyBoxOrder = {
   halfQty: number;
   /** Pay in cash when the boxes are delivered. */
   cod: boolean;
+  /** The address in the Philippines chosen for a COD order; only set when cod is true. */
+  codAddress?: SavedPhilippineAddress;
   genkan: boolean;
   note: string;
 };
 
-/** An order as listed on the Orders screen. */
+/**
+ * An order the user has placed, as kept on the device and listed on the
+ * Orders screen. Besides what the form collected, it carries what the app
+ * already knew about the logged-in user at that moment.
+ */
 export type Order = EmptyBoxOrder & {
-  id: number;
+  /** Made on the device. */
+  id: string;
   status: OrderStatus;
+  /** When the order was placed, as an ISO date-time. */
+  createdAt?: string;
+  /** Who ordered, from the user's saved details. */
+  customer?: Pick<CustomerDetails, 'firstName' | 'lastName' | 'contactNumber'>;
+  /** Ids of the agent and company the user books through. */
+  agentId?: number | null;
+  companyId?: number | null;
+  /** Where in Japan the empty boxes are delivered: the user's saved address. */
+  deliveryAddress?: SavedJapanAddress;
 };

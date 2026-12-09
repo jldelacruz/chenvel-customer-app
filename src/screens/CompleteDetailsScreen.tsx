@@ -2,14 +2,16 @@ import { useState } from 'react';
 
 import FormScreen from '../components/FormScreen';
 import TextField from '../components/TextField';
-import { useLazyGetAgentByNameQuery } from '../store/api';
 import type { CustomerDetails } from '../types';
 
 type Errors = Partial<Record<keyof CustomerDetails, string>>;
 
 type Props = {
-  /** Values to pre-fill when the user comes back to this screen. */
-  initialValues?: CustomerDetails;
+  /**
+   * Values to pre-fill. They also carry the company (agent) chosen on the
+   * company screen, which this form does not show but passes on unchanged.
+   */
+  initialValues?: Partial<CustomerDetails>;
   /**
    * True when the screen is opened from Settings to change saved values,
    * instead of as a step of sign-up: it gets its own title and a Save button.
@@ -46,7 +48,6 @@ function validate(details: CustomerDetails): Errors {
   } else if (details.contactNumber.replace(/\D/g, '').length < 7) {
     errors.contactNumber = 'Enter a valid contact number';
   }
-  if (!details.agentName) errors.agentName = 'Agent name is required';
   return errors;
 }
 
@@ -57,20 +58,17 @@ export default function CompleteDetailsScreen({
   onBack,
   onNext,
 }: Props) {
-  // Details saved before the agent fields existed do not have them.
   const [details, setDetails] = useState<CustomerDetails>({ ...EMPTY_DETAILS, ...initialValues });
   const [errors, setErrors] = useState<Errors>({});
-  const [lookUpAgent, { isFetching: checkingAgent }] = useLazyGetAgentByNameQuery();
 
   const setField = (field: keyof CustomerDetails) => (value: string) => {
     setDetails((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
   };
 
-  const handleNext = async () => {
+  const handleNext = () => {
     const trimmed: CustomerDetails = {
       ...details,
-      agentName: details.agentName.trim(),
       firstName: details.firstName.trim(),
       lastName: details.lastName.trim(),
       middleName: details.middleName.trim(),
@@ -79,20 +77,8 @@ export default function CompleteDetailsScreen({
     };
     const nextErrors = validate(trimmed);
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
-
-    // The agent must exist; its id and its company's id are kept with the
-    // details so a pickup can be booked under them.
-    try {
-      const agent = await lookUpAgent(trimmed.agentName).unwrap();
-      onNext({ ...trimmed, ...agent });
-    } catch (error) {
-      const notFound = (error as { status?: unknown } | null)?.status === 404;
-      setErrors({
-        agentName: notFound
-          ? 'No agent found with this name'
-          : 'Could not check the agent name. Please try again.',
-      });
+    if (Object.keys(nextErrors).length === 0) {
+      onNext(trimmed);
     }
   };
 
@@ -106,7 +92,7 @@ export default function CompleteDetailsScreen({
       }
       onBack={onBack}
       onNext={handleNext}
-      loading={saving || checkingAgent}
+      loading={saving}
       nextLabel={editing ? 'Save' : undefined}
       nextIcon={editing ? 'check' : undefined}
     >
@@ -160,16 +146,6 @@ export default function CompleteDetailsScreen({
         errorText={errors.contactNumber}
         keyboardType="phone-pad"
         autoComplete="tel"
-      />
-      <TextField
-        label="Agent Name *"
-        icon="account-tie-outline"
-        placeholder="Enter your agent's name"
-        value={details.agentName}
-        onChangeText={setField('agentName')}
-        errorText={errors.agentName}
-        autoCapitalize="words"
-        autoCorrect={false}
       />
     </FormScreen>
   );

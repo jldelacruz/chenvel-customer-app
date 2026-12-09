@@ -13,7 +13,8 @@ type Props = {
 };
 
 const STATUS_TONES: Record<OrderStatus, StatusTone> = {
-  Processing: 'warning',
+  'LINED-UP': 'warning',
+  Processing: 'info',
   'In Transit': 'info',
   Delivered: 'success',
 };
@@ -37,7 +38,7 @@ export default function OrdersScreen({ orders, onBack, onOpenOrder, onOrderBox }
             icon="package-variant-closed"
             title={`${formatDate(order.deliveryDate)} · ${formatTime(order.timeFrom)} – ${formatTime(order.timeTo)}`}
             detail={`Regular: ${order.regularQty} · Half: ${order.halfQty}`}
-            status={{ label: order.status, tone: STATUS_TONES[order.status] }}
+            status={{ label: order.status, tone: STATUS_TONES[order.status] ?? 'warning' }}
             onPress={() => onOpenOrder(order)}
           />
         ))

@@ -12,8 +12,8 @@ export const JAPAN_COUNTRY_ID = 116;
  * inside the app, so remove them before any real release.
  */
 export const TEST_LOGIN = {
-  userName: 'csi.testing',
-  password: 'testing@',
+  userName: 'user.test',
+  password: 'usertest123',
   latitude: 0,
   longitude: 0,
 } as const;

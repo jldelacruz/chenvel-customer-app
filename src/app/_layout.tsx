@@ -10,10 +10,10 @@ import { PaperProvider } from 'react-native-paper';
 import { Provider as StoreProvider } from 'react-redux';
 
 import { TEST_LOGIN } from '../config';
-import { loadProfile } from '../storage/profile';
+import { isLoggedOut, loadProfile, loadSignUpProgress } from '../storage/profile';
 import { store } from '../store';
 import { api } from '../store/api';
-import { profileRestored } from '../store/profileSlice';
+import { profileRestored, signUpProgressRestored } from '../store/profileSlice';
 import { palette, theme } from '../theme';
 
 export default function RootLayout() {
@@ -25,21 +25,30 @@ export default function RootLayout() {
   });
 
   // Look for a sign-up saved on this device by an earlier session. Finding
-  // one makes this a returning user, who is taken straight to Home.
+  // one makes this a returning user, who is taken straight to Home, unless
+  // they logged out: then the profile stays on the device, unused, until
+  // they log in again (see app/index.tsx).
   const [profileChecked, setProfileChecked] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    loadProfile().then((profile) => {
-      if (cancelled) return;
-      if (profile) {
-        store.dispatch(profileRestored(profile));
+    Promise.all([loadProfile(), loadSignUpProgress(), isLoggedOut()]).then(
+      ([profile, progress, loggedOut]) => {
+        if (cancelled) return;
+        // A finished sign-up goes to Home. An unfinished one continues at
+        // its next form (the login route, app/index.tsx, takes the user there).
+        if (profile && !loggedOut) store.dispatch(profileRestored(profile));
+        else if (!profile && progress) store.dispatch(signUpProgressRestored(progress));
+        else {
+          setProfileChecked(true);
+          return;
+        }
         // TEMPORARY, part of the fake login: fetch an API token in the
         // background with the shared test account, so screens that call the
         // API keep working for a returning user.
         store.dispatch(api.endpoints.login.initiate(TEST_LOGIN));
-      }
-      setProfileChecked(true);
-    });
+        setProfileChecked(true);
+      },
+    );
     return () => {
       cancelled = true;
     };

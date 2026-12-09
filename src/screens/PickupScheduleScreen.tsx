@@ -20,7 +20,13 @@ export default function PickupScheduleScreen({
 	onBack,
 	onNext,
 }: Props) {
-	const form = useScheduleForm({ kind: "Pickup", initial: initialValues });
+	// At least one box is required: the next screens ask for the items of
+	// each box, so a pickup with no boxes would have nothing to list.
+	const form = useScheduleForm({
+		kind: "Pickup",
+		initial: initialValues,
+		requireBoxes: true,
+	});
 	const [note, setNote] = useState(initialValues?.note ?? "");
 
 	const handleNext = () => {

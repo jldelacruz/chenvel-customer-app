@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { SavedProfile } from '../types';
+import type { SavedProfile, SignUpProgress } from '../types';
 import { newId } from '../utils/id';
 
 // AsyncStorage is the device's key-value store; on web it is the browser's
@@ -63,6 +63,57 @@ export async function loadProfile(): Promise<SavedProfile | null> {
   }
 }
 
-export async function clearProfile(): Promise<void> {
-  await AsyncStorage.multiRemove([STORAGE_KEY, V1_STORAGE_KEY]);
+// An unfinished sign-up is kept under its own key until it is completed, at
+// which point the complete profile above takes over.
+const PROGRESS_KEY = 'customer-app/sign-up-progress/v1';
+
+export async function saveSignUpProgress(progress: SignUpProgress): Promise<void> {
+  await AsyncStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+}
+
+export async function clearSignUpProgress(): Promise<void> {
+  await AsyncStorage.removeItem(PROGRESS_KEY);
+}
+
+/** The unfinished sign-up, or null when there is none or it cannot be read. */
+export async function loadSignUpProgress(): Promise<SignUpProgress | null> {
+  try {
+    const saved = await readJson(PROGRESS_KEY);
+    if (!isObject(saved)) return null;
+    return {
+      agent: isObject(saved.agent) ? (saved.agent as SignUpProgress['agent']) : null,
+      userId: typeof saved.userId === 'number' ? saved.userId : null,
+      details: isObject(saved.details) ? (saved.details as SignUpProgress['details']) : null,
+      japanAddresses: isObjectList(saved.japanAddresses)
+        ? (saved.japanAddresses as SignUpProgress['japanAddresses'])
+        : [],
+      philippineAddresses: isObjectList(saved.philippineAddresses)
+        ? (saved.philippineAddresses as SignUpProgress['philippineAddresses'])
+        : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Logging out does not delete the profile. It only sets this marker, so the
+// next app start stays on the login screen, and logging in again can bring
+// the profile back without the user filling in the forms a second time.
+const LOGGED_OUT_KEY = 'customer-app/logged-out';
+
+export async function markLoggedOut(): Promise<void> {
+  await AsyncStorage.setItem(LOGGED_OUT_KEY, '1');
+}
+
+export async function markLoggedIn(): Promise<void> {
+  await AsyncStorage.removeItem(LOGGED_OUT_KEY);
+}
+
+/** True when the user logged out and has not logged in again since. */
+export async function isLoggedOut(): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(LOGGED_OUT_KEY)) !== null;
+  } catch {
+    return false;
+  }
 }

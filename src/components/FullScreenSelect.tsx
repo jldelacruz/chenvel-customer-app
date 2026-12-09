@@ -81,10 +81,13 @@ export default function FullScreenSelect({
     setOpen(false);
   };
 
-  // Pressing enter in the search box takes the typed text when that is
-  // allowed, otherwise the only remaining match.
+  // Pressing enter in the search box takes, in this order: the option that
+  // matches what was typed exactly, the typed text itself when that is
+  // allowed, or the only remaining match.
   const handleSubmitSearch = () => {
-    if (canUseTyped) choose(trimmedQuery);
+    const exact = options.find((option) => option.toLowerCase() === trimmedQuery.toLowerCase());
+    if (trimmedQuery && exact) choose(exact);
+    else if (canUseTyped) choose(trimmedQuery);
     else if (visibleOptions.length === 1) choose(visibleOptions[0]);
   };
 

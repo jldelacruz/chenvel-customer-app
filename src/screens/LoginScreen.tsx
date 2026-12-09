@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Icon, Text } from 'react-native-paper';
@@ -9,12 +10,14 @@ import { useLoginMutation } from '../store/api';
 import { fonts, palette, shadows } from '../theme';
 
 type Props = {
-  onLogin: () => void;
+  /** Called once login has succeeded; may take a while to finish. */
+  onLogin: () => void | Promise<void>;
 };
 
 export default function LoginScreen({ onLogin }: Props) {
   const insets = useSafeAreaInsets();
   const [login, { isLoading, isError }] = useLoginMutation();
+  const [finishing, setFinishing] = useState(false);
 
   // TEMPORARY: signs in with the shared test account from config.ts until
   // real Facebook login is wired up.
@@ -22,9 +25,17 @@ export default function LoginScreen({ onLogin }: Props) {
     try {
       // authSlice picks the JWT out of the response and stores it.
       await login(TEST_LOGIN).unwrap();
-      onLogin();
     } catch {
       // The error message below is driven by isError.
+      return;
+    }
+    // The caller may now load the user's saved profile, which takes a
+    // moment; the button keeps its spinner until that is done.
+    setFinishing(true);
+    try {
+      await onLogin();
+    } finally {
+      setFinishing(false);
     }
   };
 
@@ -54,7 +65,7 @@ export default function LoginScreen({ onLogin }: Props) {
         <PrimaryButton
           label="Login with facebook"
           icon="facebook"
-          loading={isLoading}
+          loading={isLoading || finishing}
           onPress={handleFacebookLogin}
         />
 

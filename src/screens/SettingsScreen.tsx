@@ -1,15 +1,18 @@
 import { StyleSheet, View } from 'react-native';
-import { Button, Text } from 'react-native-paper';
+import { ActivityIndicator, Button, Text } from 'react-native-paper';
 
 import ListCard from '../components/ListCard';
 import ScreenLayout from '../components/ScreenLayout';
 import { fonts, palette } from '../theme';
 import type { CustomerDetails, SavedJapanAddress, SavedPhilippineAddress } from '../types';
+import { japanAddressLines, philippineAddressLines, summary } from '../utils/addressText';
 
 type Props = {
   details: CustomerDetails | null;
   japanAddresses: readonly SavedJapanAddress[];
   philippineAddresses: readonly SavedPhilippineAddress[];
+  /** True while the latest details are being loaded from the server. */
+  refreshing?: boolean;
   onBack: () => void;
   onEditDetails: () => void;
   onEditJapanAddress: (id: string) => void;
@@ -18,12 +21,6 @@ type Props = {
   onAddPhilippineAddress: () => void;
   onLogOut: () => void;
 };
-
-/** Joins the parts that have a value: ["CEBU", ""] -> "CEBU". */
-const summary = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ');
-
-/** A multiline street address shown on one line. */
-const oneLine = (text: string) => text.replace(/\s*\n\s*/g, ', ');
 
 type SectionProps = {
   title: string;
@@ -55,6 +52,7 @@ export default function SettingsScreen({
   details,
   japanAddresses,
   philippineAddresses,
+  refreshing = false,
   onBack,
   onEditDetails,
   onEditJapanAddress,
@@ -65,13 +63,20 @@ export default function SettingsScreen({
 }: Props) {
   return (
     <ScreenLayout title="Settings" subtitle="View and update your details." onBack={onBack}>
+      {refreshing ? (
+        <View style={styles.refreshing}>
+          <ActivityIndicator size={16} color={palette.primary} />
+          <Text style={styles.refreshingText}>Getting your latest details…</Text>
+        </View>
+      ) : null}
+
       <ListCard
         icon="account-outline"
-        title="Personal Details"
-        detail={summary(
-          [details?.firstName, details?.lastName].filter(Boolean).join(' '),
-          details?.contactNumber,
-        )}
+        title={
+          [details?.firstName, details?.middleName, details?.lastName].filter(Boolean).join(' ') ||
+          'Personal Details'
+        }
+        detail={summary(details?.contactNumber, details?.email)}
         onPress={onEditDetails}
       />
 
@@ -84,8 +89,7 @@ export default function SettingsScreen({
           <ListCard
             key={address.id}
             icon="home-outline"
-            title={summary(address.prefecture, address.city)}
-            detail={summary(address.town, oneLine(address.streetAddress))}
+            {...japanAddressLines(address)}
             onPress={() => onEditJapanAddress(address.id)}
           />
         ))}
@@ -100,8 +104,7 @@ export default function SettingsScreen({
           <ListCard
             key={address.id}
             icon="map-marker-outline"
-            title={summary(address.state, address.city)}
-            detail={oneLine(address.streetAddress)}
+            {...philippineAddressLines(address)}
             onPress={() => onEditPhilippineAddress(address.id)}
           />
         ))}
@@ -122,6 +125,18 @@ export default function SettingsScreen({
 }
 
 const styles = StyleSheet.create({
+  refreshing: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  refreshingText: {
+    fontFamily: fonts.regular,
+    fontSize: 13,
+    lineHeight: 18,
+    color: palette.muted,
+  },
   section: {
     marginTop: 20,
   },

@@ -13,7 +13,7 @@ type Props = {
 };
 
 const STATUS_TONES: Record<PickupStatus, StatusTone> = {
-  'Lined-up': 'warning',
+  'LINED-UP': 'warning',
   Scheduled: 'info',
   'Picked-up': 'success',
 };
@@ -29,7 +29,7 @@ export default function PickupsScreen({ pickups, onBack, onOpenPickup, onSchedul
       title="Pickups"
       subtitle="Your scheduled pickups."
       onBack={onBack}
-      footer={<PrimaryButton label="Schedule" icon="calendar-plus" onPress={onSchedule} />}
+      footer={<PrimaryButton label="Schedule a Pickup" icon="calendar-plus" onPress={onSchedule} />}
     >
       {pickups.length === 0 ? (
         <EmptyState icon="truck-outline" message="No pickups yet. Schedule your first one below." />
@@ -40,7 +40,7 @@ export default function PickupsScreen({ pickups, onBack, onOpenPickup, onSchedul
             icon="truck-outline"
             title={formatSchedule(pickup)}
             detail={`Regular: ${pickup.regularQty} · Half: ${pickup.halfQty}`}
-            status={{ label: pickup.status, tone: STATUS_TONES[pickup.status] }}
+            status={{ label: pickup.status, tone: STATUS_TONES[pickup.status] ?? 'warning' }}
             onPress={() => onOpenPickup(pickup)}
           />
         ))

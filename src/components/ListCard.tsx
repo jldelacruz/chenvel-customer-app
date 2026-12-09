@@ -19,21 +19,31 @@ type Props = {
   detail?: string;
   /** A small coloured badge under the text. */
   status?: { label: string; tone: StatusTone };
+  /**
+   * Makes the card one choice in a pick-one list: it shows a radio mark in
+   * place of the chevron, and a highlighted border when it is the chosen one.
+   */
+  selected?: boolean;
   onPress: () => void;
 };
 
 // A compact pressable row for lists such as Pickups and Orders: an icon, a
-// title with an optional detail line and status badge, and a chevron.
-export default function ListCard({ icon, title, detail, status, onPress }: Props) {
+// title with an optional detail line and status badge, and a chevron (or,
+// in a pick-one list, a radio mark).
+export default function ListCard({ icon, title, detail, status, selected, onPress }: Props) {
   const tone = status ? TONE_COLORS[status.tone] : null;
+  const selectable = selected !== undefined;
 
   return (
     <TouchableRipple
       onPress={onPress}
       borderless
-      style={styles.card}
+      style={[styles.card, selected && styles.cardSelected]}
       rippleColor={palette.ripple}
-      accessibilityRole="button"
+      accessibilityRole={selectable ? 'radio' : 'button'}
+      accessibilityState={selectable ? { checked: selected } : undefined}
+      // The web build reads this form of the same information.
+      aria-checked={selectable ? selected : undefined}
       accessibilityLabel={[title, detail, status?.label].filter(Boolean).join(', ')}
     >
       <View style={styles.content}>
@@ -49,7 +59,15 @@ export default function ListCard({ icon, title, detail, status, onPress }: Props
             </View>
           ) : null}
         </View>
-        <Icon source="chevron-right" size={20} color={palette.muted} />
+        {selectable ? (
+          <Icon
+            source={selected ? 'radiobox-marked' : 'radiobox-blank'}
+            size={22}
+            color={selected ? palette.primary : palette.muted}
+          />
+        ) : (
+          <Icon source="chevron-right" size={20} color={palette.muted} />
+        )}
       </View>
     </TouchableRipple>
   );
@@ -63,6 +81,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: palette.border,
     marginBottom: 8,
+  },
+  cardSelected: {
+    borderColor: palette.primary,
+    backgroundColor: palette.tint,
   },
   content: {
     flexDirection: 'row',

@@ -1,30 +1,35 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
-import { DUMMY_ORDERS } from '../data/orders';
-import type { EmptyBoxOrder, Order } from '../types';
+import type { Order } from '../types';
+import { loggedOut } from './actions';
 
-// The list shown on the Orders screen. It starts from the dummy data and is
-// kept in memory only, so orders placed in the app are gone after a restart.
-// Both will be replaced by the backend once there are endpoints for orders.
+// The orders shown on the Orders screen: the ones saved on this device for
+// the logged-in account, newest first. They are not sent to the backend yet.
 type OrdersState = {
   orders: Order[];
 };
 
 const initialState: OrdersState = {
-  orders: [...DUMMY_ORDERS],
+  orders: [],
 };
 
 const ordersSlice = createSlice({
   name: 'orders',
   initialState,
   reducers: {
-    // A new order goes to the top of the list and starts as "Processing".
-    orderPlaced: (state, action: PayloadAction<EmptyBoxOrder>) => {
-      const nextId = Math.max(0, ...state.orders.map((order) => order.id)) + 1;
-      state.orders.unshift({ id: nextId, status: 'Processing', ...action.payload });
+    // The saved orders were read from the device.
+    ordersLoaded: (state, action: PayloadAction<Order[]>) => {
+      state.orders = action.payload;
     },
+    // A new order goes to the top of the list.
+    orderPlaced: (state, action: PayloadAction<Order>) => {
+      state.orders.unshift(action.payload);
+    },
+  },
+  extraReducers: (builder) => {
+    builder.addCase(loggedOut, () => initialState);
   },
 });
 
-export const { orderPlaced } = ordersSlice.actions;
+export const { ordersLoaded, orderPlaced } = ordersSlice.actions;
 export default ordersSlice.reducer;

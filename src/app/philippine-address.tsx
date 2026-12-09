@@ -4,6 +4,7 @@ import { Alert } from 'react-native';
 import RequireLogin from '../components/RequireLogin';
 import { useProfile } from '../hooks/useProfile';
 import PhilippineAddressScreen from '../screens/PhilippineAddressScreen';
+import { useAppSelector } from '../store';
 import { useAddCustomerAddressMutation } from '../store/api';
 import type { PhilippineAddress } from '../types';
 
@@ -12,7 +13,11 @@ const FIELDS: (keyof PhilippineAddress)[] = ['postalCode', 'stateId', 'cityId', 
 // Last sign-up step: the user's first address in the Philippines. More can be
 // added later from Settings.
 export default function PhilippineAddressRoute() {
-  const { userId, philippineAddresses, savePhilippineAddress } = useProfile();
+  const { userId: savedUserId, philippineAddresses, savePhilippineAddress } = useProfile();
+  // The address is saved under the id of the account that logged in. The copy
+  // kept with the profile is the same id, used while the login is still loading.
+  const accountId = useAppSelector((state) => state.auth.userId);
+  const userId = accountId ?? savedUserId;
   const [addCustomerAddress, { isLoading }] = useAddCustomerAddressMutation();
   const first = philippineAddresses.at(0);
 

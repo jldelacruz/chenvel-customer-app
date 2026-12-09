@@ -25,6 +25,43 @@ export type LoginResponse = {
 	refreshToken: string;
 	/** When the token expires, as a Unix timestamp in seconds. */
 	expiration: number;
+	/** The account that logged in; its id is the userId sent with the customer's details and addresses. */
+	credential?: { id?: number } | null;
+};
+
+/** The logged-in account's id from a login response, or null when it is missing. */
+export function accountIdOf(login: LoginResponse | undefined): number | null {
+	const id = Number(login?.credential?.id);
+	return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+/**
+ * The customer's details as the server returns them: the fields that were
+ * sent when saving. Every field is optional because the response is read
+ * defensively.
+ */
+export type RemoteCustomerDetails = {
+	firstName?: string | null;
+	lastName?: string | null;
+	middleName?: string | null;
+	email?: string | null;
+	contactNumber?: string | null;
+	/** Ids of the company and agent the customer books through. */
+	company?: number | null;
+	agent?: number | null;
+	isDeleted?: boolean | null;
+};
+
+/** One saved address as the server returns it: ids, not names, and no country. */
+export type RemoteCustomerAddress = {
+	id?: number | null;
+	state?: number | null;
+	city?: number | null;
+	town?: number | null;
+	streetAddress?: string | null;
+	apartment?: string | null;
+	postalCode?: string | null;
+	isDeleted?: boolean | null;
 };
 
 /** Matches the backend's CustomerUserAddressForm. */
@@ -149,7 +186,8 @@ const rawBaseQuery = fetchBaseQuery({
 
 // One sign-in shared by every request that is waiting for a new token, so
 // several rejected requests at once do not each sign in separately.
-let signingIn: Promise<string | null> | null = null;
+let signingIn: Promise<{ token: string; userId: number | null } | null> | null =
+	null;
 
 // Wraps every request: when the server answers 401 (no token yet, or the
 // token has expired; they last about 8 hours), sign in again and repeat the
@@ -171,14 +209,17 @@ const baseQueryWithSignIn: BaseQueryFn<
 			queryApi,
 			extraOptions,
 		);
-		return (login.data as LoginResponse | undefined)?.token ?? null;
+		const data = login.data as LoginResponse | undefined;
+		return data?.token
+			? { token: data.token, userId: accountIdOf(data) }
+			: null;
 	})().finally(() => {
 		signingIn = null;
 	});
 
-	const token = await signingIn;
-	if (!token) return result;
-	queryApi.dispatch(tokenRefreshed(token));
+	const session = await signingIn;
+	if (!session) return result;
+	queryApi.dispatch(tokenRefreshed(session));
 	return rawBaseQuery(args, queryApi, extraOptions);
 };
 
@@ -194,20 +235,19 @@ export const api = createApi({
 				body: credentials,
 			}),
 		}),
-		/** Creates the customer's user record from the Complete Details screen. */
-		addCustomerUser: builder.mutation<{ id: number }, CustomerDetails>({
+		/**
+		 * Saves the customer's details from the Complete Details screen under
+		 * the logged-in account's id (userId).
+		 */
+		addCustomerUser: builder.mutation<
+			unknown,
+			CustomerDetails & { userId: number }
+		>({
 			query: ({ agentName, agentId, companyId, ...details }) => ({
 				url: "customer/details",
 				method: "POST",
 				body: { ...details, agent: agentId ?? 0, company: companyId ?? 0 },
 			}),
-			// The server answers with the saved record; only its id is needed.
-			transformResponse: (response: unknown) => {
-				const id = Number((response as { id?: unknown } | null)?.id);
-				if (!Number.isInteger(id) || id <= 0)
-					throw new Error("The server did not return the new user's id");
-				return { id };
-			},
 		}),
 		/** Saves a Japan or Philippine address for the customer with this user id. */
 		addCustomerAddress: builder.mutation<unknown, CustomerAddressRequest>({
@@ -245,6 +285,27 @@ export const api = createApi({
 				method: "POST",
 				body: pickup,
 			}),
+		}),
+		/**
+		 * The details saved for the customer with this user id, or null when
+		 * none have been saved (the server then answers with no content).
+		 */
+		getCustomerDetails: builder.query<RemoteCustomerDetails | null, number>({
+			query: (userId) => ({ url: "customer/details", params: { id: userId } }),
+			transformResponse: (response: unknown) =>
+				response && typeof response === "object" && !Array.isArray(response)
+					? (response as RemoteCustomerDetails)
+					: null,
+		}),
+		/** Every address saved for the customer with this user id. */
+		getCustomerAddresses: builder.query<RemoteCustomerAddress[], number>({
+			query: (userId) => ({ url: "customer/address", params: { id: userId } }),
+			transformResponse: (response: unknown) =>
+				Array.isArray(response)
+					? (response.filter(
+							(row) => row && typeof row === "object",
+						) as RemoteCustomerAddress[])
+					: [],
 		}),
 		/** The states (prefectures) of a country, e.g. 116 for Japan. */
 		getStates: builder.query<Place[], number>({
