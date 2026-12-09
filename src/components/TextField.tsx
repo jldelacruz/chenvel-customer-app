@@ -38,6 +38,7 @@ export default function TextField({
   helperText,
   containerStyle,
   style,
+  onChangeText,
   ...inputProps
 }: Props) {
   // Tell the surrounding form about this field, so that pressing Next can
@@ -81,6 +82,16 @@ export default function TextField({
         outlineColor={palette.border}
         activeOutlineColor={palette.primary}
         {...inputProps}
+        // The backend stores everything in capitals, so every field is typed
+        // in capitals: the keyboard starts in caps, and whatever still comes
+        // in lower case (such as pasted text) is converted. Email fields are
+        // the exception and are left as typed.
+        {...(inputProps.keyboardType === 'email-address'
+          ? { onChangeText }
+          : {
+              autoCapitalize: 'characters',
+              onChangeText: onChangeText && ((text: string) => onChangeText(text.toUpperCase())),
+            })}
       />
       {errorText ? (
         <HelperText type="error" style={styles.error}>

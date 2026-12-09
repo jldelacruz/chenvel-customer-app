@@ -13,6 +13,8 @@ const FIELDS: (keyof CustomerDetails)[] = [
   'middleName',
   'email',
   'contactNumber',
+  'agentId',
+  'companyId',
 ];
 
 export default function CompleteDetailsRoute() {
