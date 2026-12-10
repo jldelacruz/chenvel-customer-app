@@ -13,6 +13,7 @@ type Props = {
 };
 
 const STATUS_TONES: Record<PickupStatus, StatusTone> = {
+  'NOT READY': 'warning',
   'LINED-UP': 'warning',
   Scheduled: 'info',
   'Picked-up': 'success',
@@ -40,7 +41,7 @@ export default function PickupsScreen({ pickups, onBack, onOpenPickup, onSchedul
             icon="truck-outline"
             title={formatSchedule(pickup)}
             detail={`Regular: ${pickup.regularQty} · Half: ${pickup.halfQty}`}
-            status={{ label: pickup.status, tone: STATUS_TONES[pickup.status] ?? 'warning' }}
+            status={{ label: pickup.status.toUpperCase(), tone: STATUS_TONES[pickup.status] ?? 'warning' }}
             onPress={() => onOpenPickup(pickup)}
           />
         ))

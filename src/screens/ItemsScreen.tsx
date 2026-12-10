@@ -1,20 +1,38 @@
-import { useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { IconButton, Text } from 'react-native-paper';
+import { useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  Button,
+  Icon,
+  IconButton,
+  Text,
+  TouchableRipple,
+} from "react-native-paper";
 
-import EmptyState from '../components/EmptyState';
-import FullScreenSelect from '../components/FullScreenSelect';
-import PrimaryButton from '../components/PrimaryButton';
-import ScreenLayout, { type ScrollViewHandle } from '../components/ScreenLayout';
-import TextField, { STAY_FOCUSED_ON_SUBMIT } from '../components/TextField';
-import { fonts, palette } from '../theme';
-import type { PickupItem } from '../types';
+import EmptyState from "../components/EmptyState";
+import FullScreenSelect from "../components/FullScreenSelect";
+import ListCard from "../components/ListCard";
+import PrimaryButton from "../components/PrimaryButton";
+import ScreenLayout, {
+  type ScrollViewHandle,
+} from "../components/ScreenLayout";
+import TextField, { STAY_FOCUSED_ON_SUBMIT } from "../components/TextField";
+import { fonts, palette } from "../theme";
+import type { PickupItem } from "../types";
+import type { AddressChoice } from "./AddressChoiceScreen";
 
 type Props = {
   /** Says which box this is: "Please input the items of the first box (Regular)." */
   subtitle: string;
-  /** A short "Box 1 of 3" note shown above the list. */
-  progress: string;
+  /** The user's addresses in the Philippines, as the cards show them. */
+  destinationChoices: readonly AddressChoice[];
+  /** The id of the address chosen as this box's delivery destination. */
+  selectedDestinationId: string | undefined;
+  /** True while the addresses are being loaded. */
+  destinationsLoading?: boolean;
+  onSelectDestination: (id: string) => void;
+  /** Opens the form for adding a new address in the Philippines. */
+  onAddDestination: () => void;
   /** The items already listed for this box. */
   items: readonly PickupItem[];
   /** Names offered in the item picker; the user can also type a new one. */
@@ -26,17 +44,32 @@ type Props = {
   onBack: () => void;
   onAddItem: (item: PickupItem) => void;
   onRemoveItem: (name: string) => void;
-  /** Called by the Continue button once there is at least one item. */
-  onContinue: () => void;
+  /** False when there is no box to add items to; hides the form and the button. */
+  canEdit?: boolean;
+  /** Called by the Done button once there is a destination and at least one item. */
+  onDone: () => void;
+  /**
+   * True when the box is DONE: the button then reads "Set as Preparing"
+   * and calls onSetPreparing instead.
+   */
+  done?: boolean;
+  onSetPreparing: () => void;
 };
 
-type FormError = { field: 'name' | 'quantity' | 'list'; message: string };
+type FormError = {
+  field: "destination" | "name" | "quantity" | "list";
+  message: string;
+};
 
 const MAX_QUANTITY = 999;
 
 export default function ItemsScreen({
   subtitle,
-  progress,
+  destinationChoices,
+  selectedDestinationId,
+  destinationsLoading = false,
+  onSelectDestination,
+  onAddDestination,
   items,
   itemOptions,
   itemOptionsLoading,
@@ -45,22 +78,31 @@ export default function ItemsScreen({
   onBack,
   onAddItem,
   onRemoveItem,
-  onContinue,
+  canEdit = true,
+  onDone,
+  done = false,
+  onSetPreparing,
 }: Props) {
   const scrollRef = useRef<ScrollViewHandle>(null);
-  const [name, setName] = useState('');
-  const [quantity, setQuantity] = useState('1');
+  const [name, setName] = useState("");
+  const [quantity, setQuantity] = useState("1");
   const [error, setError] = useState<FormError | null>(null);
+  // The delivery destination section can be minimized to leave more room
+  // for the items; it starts open.
+  const [destinationOpen, setDestinationOpen] = useState(true);
+  const selectedDestination = destinationChoices.find(
+    (choice) => choice.id === selectedDestinationId,
+  );
 
   const handleAdd = () => {
     const trimmedName = name.trim();
     const parsedQuantity = Number(quantity);
     if (!trimmedName) {
-      setError({ field: 'name', message: 'Select an item' });
+      setError({ field: "name", message: "Select an item" });
       return;
     }
     if (!Number.isInteger(parsedQuantity) || parsedQuantity < 1) {
-      setError({ field: 'quantity', message: 'Quantity must be at least 1' });
+      setError({ field: "quantity", message: "Quantity must be at least 1" });
       return;
     }
     // A typed name that matches an option is saved in the option's spelling.
@@ -68,20 +110,32 @@ export default function ItemsScreen({
       (option) => option.toLowerCase() === trimmedName.toLowerCase(),
     );
     onAddItem({ name: matched ?? trimmedName, quantity: parsedQuantity });
-    setName('');
-    setQuantity('1');
+    setName("");
+    setQuantity("1");
     setError(null);
     // The form sits under the list, so once the new row has been laid out,
     // scroll down to keep the form in view.
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
   };
 
-  const handleContinue = () => {
-    if (items.length === 0) {
-      setError({ field: 'list', message: 'Add at least one item to continue' });
+  const handleDone = () => {
+    if (!selectedDestinationId) {
+      setDestinationOpen(true);
+      setError({
+        field: "destination",
+        message: "Select a delivery destination first",
+      });
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
       return;
     }
-    onContinue();
+    if (items.length === 0) {
+      setError({
+        field: "list",
+        message: "Add at least one item before marking the box as done",
+      });
+      return;
+    }
+    onDone();
   };
 
   return (
@@ -91,20 +145,117 @@ export default function ItemsScreen({
       onBack={onBack}
       scrollRef={scrollRef}
       footer={
-        <PrimaryButton
-          label="Continue"
-          icon="arrow-right"
-          iconPosition="right"
-          onPress={handleContinue}
-        />
+        canEdit ? (
+          <>
+            {/* What stops Done, right above the button so it is always seen. */}
+            {error?.field === "destination" || error?.field === "list" ? (
+              <Text style={styles.footerError}>{error.message}</Text>
+            ) : null}
+            {done ? (
+              <PrimaryButton
+                label="Set as Preparing"
+                icon="pencil-outline"
+                iconPosition="right"
+                onPress={() => {
+                  setError(null);
+                  onSetPreparing();
+                }}
+              />
+            ) : (
+              <PrimaryButton
+                label="Done"
+                icon="check"
+                iconPosition="right"
+                onPress={handleDone}
+              />
+            )}
+          </>
+        ) : undefined
       }
     >
-      <View style={styles.progress}>
-        <Text style={styles.progressText}>{progress}</Text>
-      </View>
+      {canEdit ? (
+        <View style={styles.destination}>
+          <TouchableRipple
+            borderless
+            onPress={() => setDestinationOpen((open) => !open)}
+            accessibilityRole="button"
+            accessibilityLabel={
+              destinationOpen
+                ? "Minimize delivery destination"
+                : "Expand delivery destination"
+            }
+            accessibilityState={{ expanded: destinationOpen }}
+            style={styles.sectionToggle}
+          >
+            <View style={styles.sectionToggleRow}>
+              <Text style={[styles.sectionTitle, styles.sectionToggleTitle]}>
+                Delivery destination (Philippines)
+              </Text>
+              <Icon
+                source={destinationOpen ? "chevron-up" : "chevron-down"}
+                size={22}
+                color={palette.muted}
+              />
+            </View>
+          </TouchableRipple>
+          {destinationOpen ? (
+            <>
+              {destinationsLoading ? (
+                <View style={styles.loading}>
+                  <ActivityIndicator size={16} color={palette.primary} />
+                  <Text style={styles.loadingText}>Getting your addresses…</Text>
+                </View>
+              ) : null}
+              {destinationChoices.length === 0 && !destinationsLoading ? (
+                <Text style={styles.loadingText}>
+                  You have no saved address in the Philippines yet.
+                </Text>
+              ) : (
+                destinationChoices.map((choice) => (
+                  <ListCard
+                    key={choice.id}
+                    icon="map-marker-outline"
+                    title={choice.title}
+                    detail={choice.detail}
+                    selected={choice.id === selectedDestinationId}
+                    onPress={() => {
+                      onSelectDestination(choice.id);
+                      if (error?.field === "destination") setError(null);
+                    }}
+                  />
+                ))
+              )}
+              {error?.field === "destination" ? (
+                <Text style={styles.error}>{error.message}</Text>
+              ) : null}
+              <Button
+                mode="text"
+                icon="plus"
+                compact
+                onPress={onAddDestination}
+                style={styles.addDestination}
+                labelStyle={styles.addDestinationLabel}
+              >
+                Add a new Philippine address
+              </Button>
+            </>
+          ) : (
+            <Text style={styles.collapsedText} numberOfLines={1}>
+              {selectedDestination
+                ? `${selectedDestination.title} · ${selectedDestination.detail}`
+                : "No destination selected"}
+            </Text>
+          )}
+        </View>
+      ) : null}
 
-      {items.length === 0 ? (
-        <EmptyState icon="package-variant" message="No items yet. Add your first one below." />
+      {canEdit ? <Text style={styles.sectionTitle}>Items</Text> : null}
+
+      {!canEdit ? null : items.length === 0 ? (
+        <EmptyState
+          icon="package-variant"
+          message="No items yet. Add your first one below."
+        />
       ) : (
         items.map((item) => (
           <View key={item.name} style={styles.row}>
@@ -125,51 +276,57 @@ export default function ItemsScreen({
       )}
 
       {/* The add-item form comes right after the list and scrolls with it. */}
-      <View style={styles.form}>
-        <FullScreenSelect
-          label="Item"
-          title="Select an item"
-          searchPlaceholder="Search or type an item"
-          value={name}
-          onChange={(value) => {
-            setName(value);
-            if (error?.field !== 'quantity') setError(null);
-          }}
-          options={itemOptions}
-          allowCustom
-          loading={itemOptionsLoading}
-          loadError={itemOptionsError}
-          onRetry={onRetryItemOptions}
-          invalid={error?.field === 'name'}
-          style={styles.itemField}
-        />
-        <TextField
-          label="Qty"
-          value={quantity}
-          onChangeText={(text) => {
-            setQuantity(text.replace(/\D/g, '').slice(0, String(MAX_QUANTITY).length));
-            if (error?.field === 'quantity') setError(null);
-          }}
-          invalid={error?.field === 'quantity'}
-          keyboardType="number-pad"
-          selectTextOnFocus
-          onSubmitEditing={handleAdd}
-          {...STAY_FOCUSED_ON_SUBMIT}
-          containerStyle={styles.quantityField}
-          style={styles.quantityInput}
-        />
-        <IconButton
-          icon="plus"
-          mode="contained"
-          size={26}
-          iconColor={palette.onPrimary}
-          containerColor={palette.primary}
-          onPress={handleAdd}
-          accessibilityLabel="Add item"
-          style={styles.addButton}
-        />
-      </View>
-      {error ? <Text style={styles.error}>{error.message}</Text> : null}
+      {canEdit ? (
+        <View style={styles.form}>
+          <FullScreenSelect
+            label="Item"
+            title="Select an item"
+            searchPlaceholder="Search or type an item"
+            value={name}
+            onChange={(value) => {
+              setName(value);
+              if (error?.field !== "quantity") setError(null);
+            }}
+            options={itemOptions}
+            allowCustom
+            loading={itemOptionsLoading}
+            loadError={itemOptionsError}
+            onRetry={onRetryItemOptions}
+            invalid={error?.field === "name"}
+            style={styles.itemField}
+          />
+          <TextField
+            label="Qty"
+            value={quantity}
+            onChangeText={(text) => {
+              setQuantity(
+                text.replace(/\D/g, "").slice(0, String(MAX_QUANTITY).length),
+              );
+              if (error?.field === "quantity") setError(null);
+            }}
+            invalid={error?.field === "quantity"}
+            keyboardType="number-pad"
+            selectTextOnFocus
+            onSubmitEditing={handleAdd}
+            {...STAY_FOCUSED_ON_SUBMIT}
+            containerStyle={styles.quantityField}
+            style={styles.quantityInput}
+          />
+          <IconButton
+            icon="plus"
+            mode="contained"
+            size={26}
+            iconColor={palette.onPrimary}
+            containerColor={palette.primary}
+            onPress={handleAdd}
+            accessibilityLabel="Add item"
+            style={styles.addButton}
+          />
+        </View>
+      ) : null}
+      {error && error.field !== "destination" && error.field !== "list" ? (
+        <Text style={styles.error}>{error.message}</Text>
+      ) : null}
     </ScreenLayout>
   );
 }
@@ -179,24 +336,60 @@ export default function ItemsScreen({
 const FIELD_HEIGHT = 50;
 
 const styles = StyleSheet.create({
-  // A small pill saying which box of how many this is.
-  progress: {
-    alignSelf: 'flex-start',
-    backgroundColor: palette.tint,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    marginBottom: 14,
+  destination: {
+    marginBottom: 18,
   },
-  progressText: {
-    fontFamily: fonts.semiBold,
+  loading: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 12,
+  },
+  loadingText: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     lineHeight: 18,
-    color: palette.primary,
+    color: palette.muted,
+  },
+  sectionToggle: {
+    borderRadius: 8,
+    marginBottom: 10,
+  },
+  sectionToggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 4,
+  },
+  sectionToggleTitle: {
+    flex: 1,
+    marginBottom: 0,
+  },
+  collapsedText: {
+    fontFamily: fonts.medium,
+    fontSize: 14,
+    lineHeight: 20,
+    color: palette.ink,
+  },
+  addDestination: {
+    alignSelf: "flex-start",
+    marginTop: 4,
+  },
+  addDestinationLabel: {
+    fontFamily: fonts.semiBold,
+    fontSize: 14,
+  },
+  sectionTitle: {
+    fontFamily: fonts.semiBold,
+    fontSize: 13,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    color: palette.muted,
+    marginBottom: 10,
   },
   row: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: palette.border,
@@ -232,8 +425,8 @@ const styles = StyleSheet.create({
   // Children are aligned to the top so that the item field can grow downward
   // when its option list opens, without moving the Qty box or the + button.
   form: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    alignItems: "flex-start",
     gap: 10,
     marginTop: 10,
   },
@@ -246,7 +439,7 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   quantityInput: {
-    textAlign: 'center',
+    textAlign: "center",
   },
   addButton: {
     width: FIELD_HEIGHT,
@@ -255,6 +448,14 @@ const styles = StyleSheet.create({
     margin: 0,
     // Lines the button up with the input boxes, which start below their label.
     marginTop: 6,
+  },
+  footerError: {
+    fontFamily: fonts.medium,
+    fontSize: 13,
+    lineHeight: 18,
+    color: palette.error,
+    textAlign: "center",
+    marginBottom: 10,
   },
   error: {
     fontFamily: fonts.medium,

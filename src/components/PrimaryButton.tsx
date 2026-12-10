@@ -12,6 +12,8 @@ type Props = {
   iconPosition?: 'left' | 'right';
   /** Shows a spinner in place of the icon and ignores presses. */
   loading?: boolean;
+  /** Greys the button out and ignores presses. */
+  disabled?: boolean;
   onPress: () => void;
 };
 
@@ -21,10 +23,11 @@ export default function PrimaryButton({
   icon,
   iconPosition = 'left',
   loading = false,
+  disabled = false,
   onPress,
 }: Props) {
   return (
-    <View style={styles.shadow}>
+    <View style={[styles.shadow, disabled && styles.noShadow]}>
       <Button
         mode="contained"
         // Paper sizes a named icon to match the label text, so the icon is
@@ -35,8 +38,9 @@ export default function PrimaryButton({
             : undefined
         }
         loading={loading}
-        onPress={loading ? undefined : onPress}
-        accessibilityState={{ busy: loading }}
+        disabled={disabled}
+        onPress={loading || disabled ? undefined : onPress}
+        accessibilityState={{ busy: loading, disabled }}
         style={styles.button}
         contentStyle={[styles.content, iconPosition === 'right' && styles.contentReversed]}
         labelStyle={styles.label}
@@ -52,6 +56,9 @@ const styles = StyleSheet.create({
     width: '100%',
     borderRadius: 16,
     boxShadow: shadows.button,
+  },
+  noShadow: {
+    boxShadow: 'none',
   },
   button: {
     borderRadius: 16,

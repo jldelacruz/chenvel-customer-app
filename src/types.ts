@@ -105,8 +105,12 @@ export type PickupItem = {
   quantity: number;
 };
 
-/** Where a pickup is in its life: waiting in the queue, given a slot, or collected. */
-export type PickupStatus = 'LINED-UP' | 'Scheduled' | 'Picked-up';
+/**
+ * Where a pickup is in its life. A newly scheduled pickup is "NOT READY":
+ * the user is still listing what goes in its boxes. The later values are
+ * waiting in the queue, given a slot, and collected.
+ */
+export type PickupStatus = 'NOT READY' | 'LINED-UP' | 'Scheduled' | 'Picked-up';
 
 /**
  * A pickup the user has scheduled, as kept on the device and listed on the
@@ -154,8 +158,20 @@ export type PickupBox = {
   /** 1 for the first box of the pickup, 2 for the second, and so on. */
   boxNumber: number;
   size: BoxSize;
+  /**
+   * PREPARING while the user is still listing its items; DONE once they have
+   * pressed Done on the box's Package Items form.
+   */
+  status: BoxStatus;
+  /**
+   * Where in the Philippines this box is delivered, chosen on the box's
+   * Package Items form. A copy of the address as it was when chosen.
+   */
+  deliveryAddress?: SavedPhilippineAddress;
   items: PickupItem[];
 };
+
+export type BoxStatus = 'PREPARING' | 'DONE';
 
 /** A newly placed order starts as LINED-UP. */
 export type OrderStatus = 'LINED-UP' | 'Processing' | 'In Transit' | 'Delivered';

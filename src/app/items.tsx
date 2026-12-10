@@ -1,12 +1,14 @@
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
 import RequireLogin from '../components/RequireLogin';
+import { usePickups } from '../hooks/usePickups';
+import { useProfile } from '../hooks/useProfile';
+import { useServerProfile } from '../hooks/useServerProfile';
 import ItemsScreen from '../screens/ItemsScreen';
-import { useAppDispatch, useAppSelector } from '../store';
 import { useGetInvoiceItemsQuery } from '../store/api';
-import { itemAdded, itemRemoved } from '../store/pickupSlice';
 import type { PickupItem } from '../types';
-import { boxSizesOf, ordinal } from '../utils/boxes';
+import { philippineAddressLabel, philippineAddressLines } from '../utils/addressText';
+import { ordinal } from '../utils/boxes';
 
 const NO_ITEMS: readonly string[] = [];
 const NO_BOX_ITEMS: readonly PickupItem[] = [];
@@ -20,40 +22,64 @@ function itemListError(error: unknown): string {
     : 'Could not load the item list. You can still type an item.';
 }
 
-// Second step of scheduling a pickup, shown once per box: with 2 regular
-// boxes and 1 half box this screen appears three times, as /items?box=1,
-// /items?box=2 and /items?box=3, and the user lists what is inside each box.
-// Nothing is saved here: the lists are held in the app until the user presses
-// Finish on the Delivery Address screen.
+// The Package Items form of ONE box of a saved pickup, opened from the Pickup
+// Boxes screen as /items?boxId=... Every item added or removed is saved on
+// the device straight away, and so is the delivery destination chosen for
+// the box; pressing Done marks the box as DONE.
 export default function ItemsRoute() {
-  const { box } = useLocalSearchParams<{ box?: string }>();
-  const dispatch = useAppDispatch();
-  const schedule = useAppSelector((state) => state.pickup.schedule);
-  const boxItems = useAppSelector((state) => state.pickup.boxItems);
+  const { boxId } = useLocalSearchParams<{ boxId?: string }>();
+  const {
+    boxes,
+    loading,
+    addBoxItem,
+    removeBoxItem,
+    setBoxDeliveryAddress,
+    markBoxDone,
+    markBoxPreparing,
+  } = usePickups();
+  const { philippineAddresses } = useProfile();
+  // Opening this screen loads the user's addresses from the server, so the
+  // choices are the addresses actually saved there.
+  const addressesLoading = useServerProfile();
   const itemNames = useGetInvoiceItemsQuery();
 
-  // The schedule comes from the screen before this one. Without it (for
-  // example when this page is opened directly, or right after a pickup has
-  // been saved) there are no boxes to list items for.
-  if (!schedule) return <Redirect href="/pickups" />;
+  const box = boxes.find((candidate) => candidate.id === boxId);
 
-  const sizes = boxSizesOf(schedule);
-  // The box number in the address starts at 1; anything else counts as the first box.
-  const requested = Number(box);
-  const boxNumber =
-    Number.isInteger(requested) && requested >= 1 && requested <= sizes.length ? requested : 1;
-  const index = boxNumber - 1;
-  const size = sizes[index];
-  if (!size) return <Redirect href="/pickup-schedule" />;
-
-  const isLastBox = boxNumber === sizes.length;
+  // Which of the user's addresses is the box's destination. The box keeps a
+  // copy of the address, and reloading the addresses from the server can
+  // give them new ids, so the text is compared when the id is not found.
+  const saved = box?.deliveryAddress;
+  const chosen = saved
+    ? (philippineAddresses.find((address) => address.id === saved.id) ??
+      philippineAddresses.find(
+        (address) => philippineAddressLabel(address) === philippineAddressLabel(saved),
+      ))
+    : undefined;
 
   return (
     <RequireLogin>
       <ItemsScreen
-        subtitle={`Please input the items of the ${ordinal(boxNumber)} box (${size}).`}
-        progress={`Box ${boxNumber} of ${sizes.length}`}
-        items={boxItems[index] ?? NO_BOX_ITEMS}
+        subtitle={
+          box
+            ? `Please input the items of the ${ordinal(box.boxNumber)} box (${box.size}).`
+            : loading
+              ? ''
+              : 'This box could not be found on this device.'
+        }
+        canEdit={box !== undefined}
+        destinationChoices={philippineAddresses.map((address) => ({
+          id: address.id,
+          ...philippineAddressLines(address),
+        }))}
+        selectedDestinationId={chosen?.id}
+        destinationsLoading={addressesLoading && philippineAddresses.length === 0}
+        onSelectDestination={(id) => {
+          const address = philippineAddresses.find((candidate) => candidate.id === id);
+          if (box && address) setBoxDeliveryAddress(box.id, address);
+        }}
+        // The same form Settings uses; a new address is also saved on the server.
+        onAddDestination={() => router.push('/edit-philippine-address')}
+        items={box?.items ?? NO_BOX_ITEMS}
         itemOptions={itemNames.data ?? NO_ITEMS}
         itemOptionsLoading={itemNames.isFetching}
         itemOptionsError={
@@ -61,13 +87,16 @@ export default function ItemsRoute() {
         }
         onRetryItemOptions={itemNames.refetch}
         onBack={() => router.back()}
-        onAddItem={(item) => dispatch(itemAdded({ box: index, item }))}
-        onRemoveItem={(name) => dispatch(itemRemoved({ box: index, name }))}
-        onContinue={() =>
-          isLastBox
-            ? router.push('/pickup-address')
-            : router.push({ pathname: '/items', params: { box: String(boxNumber + 1) } })
-        }
+        onAddItem={(item) => box && addBoxItem(box.id, item)}
+        onRemoveItem={(name) => box && removeBoxItem(box.id, name)}
+        done={box?.status === 'DONE'}
+        // Stays on the form, so the user can change the box and press Done again.
+        onSetPreparing={() => box && markBoxPreparing(box.id)}
+        onDone={() => {
+          if (!box) return;
+          markBoxDone(box.id);
+          router.back();
+        }}
       />
     </RequireLogin>
   );

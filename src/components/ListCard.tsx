@@ -17,6 +17,8 @@ type Props = {
   title: string;
   /** A quieter second line under the title. */
   detail?: string;
+  /** A second quiet text under the detail, on the same line as the status badge. */
+  extraDetail?: string;
   /** A small coloured badge under the text. */
   status?: { label: string; tone: StatusTone };
   /**
@@ -30,7 +32,15 @@ type Props = {
 // A compact pressable row for lists such as Pickups and Orders: an icon, a
 // title with an optional detail line and status badge, and a chevron (or,
 // in a pick-one list, a radio mark).
-export default function ListCard({ icon, title, detail, status, selected, onPress }: Props) {
+export default function ListCard({
+  icon,
+  title,
+  detail,
+  extraDetail,
+  status,
+  selected,
+  onPress,
+}: Props) {
   const tone = status ? TONE_COLORS[status.tone] : null;
   const selectable = selected !== undefined;
 
@@ -44,7 +54,7 @@ export default function ListCard({ icon, title, detail, status, selected, onPres
       accessibilityState={selectable ? { checked: selected } : undefined}
       // The web build reads this form of the same information.
       aria-checked={selectable ? selected : undefined}
-      accessibilityLabel={[title, detail, status?.label].filter(Boolean).join(', ')}
+      accessibilityLabel={[title, detail, extraDetail, status?.label].filter(Boolean).join(', ')}
     >
       <View style={styles.content}>
         <View style={styles.icon}>
@@ -53,9 +63,14 @@ export default function ListCard({ icon, title, detail, status, selected, onPres
         <View style={styles.text}>
           <Text style={styles.title}>{title}</Text>
           {detail ? <Text style={styles.detail}>{detail}</Text> : null}
-          {status && tone ? (
-            <View style={[styles.status, { backgroundColor: tone.background }]}>
-              <Text style={[styles.statusText, { color: tone.text }]}>{status.label}</Text>
+          {extraDetail || (status && tone) ? (
+            <View style={styles.statusRow}>
+              {extraDetail ? <Text style={styles.extraDetail}>{extraDetail}</Text> : null}
+              {status && tone ? (
+                <View style={[styles.status, { backgroundColor: tone.background }]}>
+                  <Text style={[styles.statusText, { color: tone.text }]}>{status.label}</Text>
+                </View>
+              ) : null}
             </View>
           ) : null}
         </View>
@@ -117,12 +132,26 @@ const styles = StyleSheet.create({
     color: palette.muted,
     marginTop: 2,
   },
+  // The extra detail and the status badge side by side, centred on each other.
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    columnGap: 8,
+    rowGap: 4,
+    marginTop: 6,
+  },
+  extraDetail: {
+    flexShrink: 1,
+    fontFamily: fonts.regular,
+    fontSize: 13,
+    lineHeight: 18,
+    color: palette.muted,
+  },
   status: {
-    alignSelf: 'flex-start',
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 2,
-    marginTop: 6,
   },
   statusText: {
     fontFamily: fonts.semiBold,

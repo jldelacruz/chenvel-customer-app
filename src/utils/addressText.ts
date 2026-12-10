@@ -19,6 +19,10 @@ export function japanAddressLines(address: JapanAddress) {
   };
 }
 
+/** A whole address in the Philippines on one line, for pickers. */
+export const philippineAddressLabel = (address: PhilippineAddress) =>
+  summary(address.state, address.city, address.postalCode, oneLine(address.streetAddress));
+
 /** The two lines an address card shows for an address in the Philippines. */
 export function philippineAddressLines(address: PhilippineAddress) {
   return {
